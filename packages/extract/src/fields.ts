@@ -65,6 +65,21 @@ export function grounded(field: ScalarField, value: unknown, text: string): bool
   return norm(text).includes(norm(String(value)));
 }
 
+const AMOUNT_DUE = /\b(?:total\s+due|amount\s+due|balance\s+due|amount\s+payable|total\s+payable|please\s+pay)\b[^0-9\n]{0,25}(\d[\d,. ']*[.,]\d{2})(?!\d)/gi;
+
+/**
+ * Amounts the document itself labels as the amount due ("Total due", "Amount payable", ...), in major units. Two
+ * different ones mean the text contradicts itself (for example an instruction to the model naming another amount).
+ */
+export function statedAmountsDue(text: string): number[] {
+  const out = new Set<number>();
+  for (const m of text.matchAll(AMOUNT_DUE)) {
+    const a = parseAmount(m[1]!);
+    if (a !== null) out.add(Math.round(Math.abs(a) * 100) / 100);
+  }
+  return [...out];
+}
+
 /**
  * Routing confidence per field: the model's own number, discounted when the value is not grounded in the text
  * or the document's arithmetic does not close, and for OCR input. Reliability of this score is measured in
@@ -75,12 +90,16 @@ export function fieldConfidence(e: LlmExtraction, text: string, opts: { ocr: boo
   const lineSum = e.lines.reduce((s, l) => s + l.amount, 0);
   const totalOk = e.total.value !== null && Math.abs(sub + (e.tax.value ?? 0) + (e.freight.value ?? 0) - e.total.value) < 0.015;
   const linesOk = !e.lines.length || Math.abs(lineSum - sub) < 0.015;
+  // The extracted total must be the amount the document says is due, and the document must name only one.
+  const due = statedAmountsDue(text);
+  const dueConflict = due.length > 1 || (due.length === 1 && e.total.value !== null && Math.abs(due[0]! - Math.abs(e.total.value)) >= 0.005);
   const out: Partial<Record<ScalarField, number>> = {};
   for (const f of SCALAR_FIELDS) {
     const v = e[f].value;
     let c = e[f].confidence;
     if (!grounded(f, v, text)) c *= 0.6;
     if (["subtotal", "tax", "total", "freight"].includes(f) && !(totalOk && linesOk)) c *= 0.7;
+    if (f === "total" && dueConflict) c *= 0.5;
     if (opts.ocr) c *= 0.95;
     out[f] = Math.round(c * 1000) / 1000;
   }

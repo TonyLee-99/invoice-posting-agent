@@ -139,6 +139,11 @@ Emulator differences and every QBO assumption with its source: `docs/QBO_SEMANTI
   left: a request that has started cannot be recalled, so if QBO commits it after the client timed out, a takeover
   can find that Bill only by query-first and the stable requestid; and the bound uses the database clock at the
   guard plus the app clock after it, so it assumes the app clock does not jump between the guard and the send.
+- Prompt injection is tested only with a scripted model that obeys it (services/posting/test/injection.test.ts); no
+  live model was run against it. A document whose own printed numbers are fraudulent, consistently, is not detected
+  by injection checks; the PO match and the amount cap are the defense there.
+- Not done: an independent end-to-end eval through the real service, a container smoke test, and real PDF viewing and
+  line correction in the review UI.
 - Credit notes, payments and tax codes are out of scope. The duplicate check needs a resolved vendor, so a second
   copy held for an unknown vendor is not marked as a duplicate (6 of 148 constructed re-sends).
 
