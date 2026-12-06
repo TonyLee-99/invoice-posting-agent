@@ -3,7 +3,7 @@ SHELL := /bin/bash
 N ?= 40
 SEEDS ?= 50
 
-.PHONY: qbo-auth qbo-contract qbo-live-demo qbo-cleanup init data check lint types test eval-check chaos chaos-full reproduce demo demo-export verify ui-e2e recovery-cases recovery-eval mcp trace-demo
+.PHONY: qbo-auth qbo-contract qbo-live-demo qbo-cleanup init data check lint types test eval-check chaos chaos-full reproduce demo demo-export ui-e2e recovery-cases recovery-eval mcp trace-demo
 
 init:
 	npm ci
@@ -55,8 +55,6 @@ demo-export:     ## static GitHub Pages demo into docs/demo
 	npx tsx scripts/export_static.ts
 ui-e2e:
 	cd apps/review && npx playwright test
-verify:
-	npx tsx scripts/verify_features.ts
 
 ## Live QuickBooks Online sandbox (needs an Intuit developer app; see docs/RUNBOOK.md). All three skip cleanly without credentials.
 qbo-auth:        ## one-time OAuth connect: local server on :8777/callback, tokens -> private/qbo_tokens.json (0600)

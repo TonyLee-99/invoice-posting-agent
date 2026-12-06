@@ -1,8 +1,13 @@
 # invoice-posting-agent
 
-**Posts vendor invoices to QuickBooks Online without paying twice: 4,180 invoices under injected faults, 0 lost, 2
+**Posts vendor invoices to QuickBooks Online without entering a Bill twice: 4,180 invoices under injected faults, 0 lost, 2
 duplicate Bills on one known residual path (caught by reconciliation); 10/10 on the real QBO sandbox with a worker
-killed mid-post. The LLM extracts and explains; deterministic code decides, posts and gates every recovery action.**
+killed mid-post.**
+
+The core path is deterministic by design: the LLM extracts fields and drafts explanations, and code decides, posts and
+gates every recovery action. The recovery investigator agent (bounded tool loop, read-only tools, also over MCP) is
+built and tested with scripted replies, but its LLM arm has **not been run yet (0/42 cases)**; once the CLI is logged
+in, `make recovery-eval` runs it against the pre-registered cases (dev split first, then holdout once).
 
 [![ci](https://github.com/TonyLee-99/invoice-posting-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/TonyLee-99/invoice-posting-agent/actions/workflows/ci.yml)
 ![license](https://img.shields.io/badge/license-MIT-blue)
@@ -12,7 +17,7 @@ killed mid-post. The LLM extracts and explains; deterministic code decides, post
 
 | business problem | what I built | measured results |
 |---|---|---|
-| AP teams key invoices into QuickBooks by hand; the costly failures are on the **write**: a Bill entered twice is paid twice, a lost one becomes a late fee. | Upload (stored before extraction) → parse/OCR → LLM extraction (zod-validated, per-field confidence) → **deterministic** 2/3-way match with PO reservations → routing → review UI with role-based API keys, four-eyes approval bound to a content hash → transactional outbox → worker posts with a stable `requestid` after querying first → scheduled reconciliation → recovery queue with a read-only investigator agent (tools also served over MCP) behind a deterministic gate. | Chaos (emulator, 300 seeds, injected faults): **0** lost, **0** duplicates in the 257 non-residual seeds, **2** in the 43 residual-risk seeds (one seed); all defenses off: **88 of 100** seeds produce duplicates. Extraction F1 **0.941** (95% CI 0.889–0.981) vs **0.765** regex baseline on 40 synthetic public benchmark invoices. Auto-approval **8/8** correct (n=8, Wilson 95% CI 0.68–1.00). **$0.0012** LLM cost per invoice. |
+| AP teams key invoices into QuickBooks by hand; the costly failures are on the **write**: a Bill entered twice is paid twice, a lost one becomes a late fee. | Upload (stored before extraction) → parse/OCR → LLM extraction (zod-validated, per-field confidence) → **deterministic** 2/3-way match with PO reservations → routing → review UI with role-based API keys, four-eyes approval bound to a content hash → transactional outbox → worker posts with a stable `requestid` after querying first → scheduled reconciliation → recovery queue: runbook rules propose, a deterministic gate inside RecoveryDesk checks every resolution (an LLM investigator agent with read-only tools is built, not yet measured). | Chaos (emulator, 300 seeds, injected faults): **0** lost, **0** duplicates in the 257 non-residual seeds, **2** in the 43 residual-risk seeds (one seed); all defenses off: **88 of 100** seeds produce duplicates. Extraction F1 **0.941** (95% CI 0.889–0.981) vs **0.765** regex baseline on 40 synthetic public benchmark invoices. Auto-approval **8/8** correct (n=8, Wilson 95% CI 0.68–1.00). **$0.0012** LLM cost per invoice. |
 
 ### What ran live (QuickBooks Online sandbox, 2026-11-11)
 | run | result | source |
@@ -95,7 +100,7 @@ Without credentials each target prints `SKIP` and exits 0; the same scripts are 
 | End to end on extracted fields (threshold 0.9) | **23/40** match the expected outcome; clean invoices auto-approved **8/24** (16 held for a person) | — | `results/routing.json` |
 | LLM cost / latency per invoice | **$0.0012**, p50 9.3 s (mostly `claude -p` process start) | — | `results/cost.json` |
 | Same invoice received twice (148 **Simulated** second arrivals: same file, re-scan, reformatted or mistyped number) | **130/148** flagged; **0** auto-approved; next-invoice controls held as duplicates **0/37** | the 18 misses were held or rejected for another reason (credit note, unknown vendor) | `results/duplicates.json` |
-| Recovery decisions on 42 frozen **Simulated** recovery items (14 scenarios; labels and metrics pre-registered) | runbook rules + deterministic gate: **30/42** correct, **0** unsafe (10 of 14 scenarios solved); the gate runs inside RecoveryDesk, so this is what the API executes; LLM investigator: **not run yet** | shipped runbook rules alone: 27/42, **6 unsafe** (retry of a hand-keyed copy, confirming an uncleared outage) | `results/recovery_agent.json` |
+| Recovery decisions on 42 frozen **Simulated** recovery items (14 scenarios; labels and metrics pre-registered) | runbook rules + deterministic gate: **30/42** correct, **0** unsafe (10 of 14 scenarios solved); the gate also runs inside RecoveryDesk, so the API refuses the same unsafe resolutions (scored on proposals, not executed case by case); LLM investigator: **not run yet** | shipped runbook rules alone: 27/42, **6 unsafe** (retry of a hand-keyed copy, confirming an uncleared outage) | `results/recovery_agent.json` |
 
 Error analysis, calibration table and provenance: `docs/EVAL.md`. Real bugs found by the suite: `docs/INCIDENTS.md`.
 

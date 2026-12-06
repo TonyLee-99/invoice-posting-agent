@@ -12,7 +12,7 @@
  },
  "measured": {
   "autoRate": 0.2,
-  "llmUsdPerInvoice": 0.001199
+  "llmUsdPerInvoice": 0.001173
  },
  "baseCaseMonthlySavingUsd": 2233,
  "sensitivity": [

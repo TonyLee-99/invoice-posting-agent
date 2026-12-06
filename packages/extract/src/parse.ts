@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { sha256 } from "@ipa/domain";
@@ -84,20 +84,24 @@ export class Parser {
   private async ocrPdf(file: string, pages: number): Promise<Omit<ParsedDoc, "ms" | "sha256">> {
     const dir = mkdtempSync(path.join(os.tmpdir(), "ipa-pdf-"));
     try {
-      // Async with a timeout: a large scan must not block the API's event loop or hang the request.
-      await execFileAsync("pdftoppm", ["-r", "200", "-png", file, path.join(dir, "p")], { timeout: 60_000 });
-    } catch (e) {
-      const err = e as NodeJS.ErrnoException & { killed?: boolean };
-      throw new Error(err.code === "ENOENT" ? "scanned PDF needs pdftoppm (poppler) for OCR" : err.killed ? "pdftoppm timed out after 60 s" : `pdftoppm failed: ${err.message.slice(0, 200)}`, { cause: e });
+      try {
+        // Async with a timeout: a large scan must not block the API's event loop or hang the request.
+        await execFileAsync("pdftoppm", ["-r", "200", "-png", file, path.join(dir, "p")], { timeout: 60_000 });
+      } catch (e) {
+        const err = e as NodeJS.ErrnoException & { killed?: boolean };
+        throw new Error(err.code === "ENOENT" ? "scanned PDF needs pdftoppm (poppler) for OCR" : err.killed ? "pdftoppm timed out after 60 s" : `pdftoppm failed: ${err.message.slice(0, 200)}`, { cause: e });
+      }
+      const texts: string[] = [];
+      const confs: number[] = [];
+      for (const f of readdirSync(dir).filter((x) => x.endsWith(".png")).sort()) {
+        const r = await this.ocr(readFileSync(path.join(dir, f)));
+        texts.push(r.text);
+        confs.push(r.confidence);
+      }
+      return { method: "ocr_rendered_pdf", pages, text: texts.join("\n\f\n"), ocrConfidence: confs.length ? confs.reduce((a, b) => a + b, 0) / confs.length : 0 };
+    } finally {
+      rmSync(dir, { recursive: true, force: true }); // rendered pages can be large
     }
-    const texts: string[] = [];
-    const confs: number[] = [];
-    for (const f of readdirSync(dir).filter((x) => x.endsWith(".png")).sort()) {
-      const r = await this.ocr(readFileSync(path.join(dir, f)));
-      texts.push(r.text);
-      confs.push(r.confidence);
-    }
-    return { method: "ocr_rendered_pdf", pages, text: texts.join("\n\f\n"), ocrConfidence: confs.length ? confs.reduce((a, b) => a + b, 0) / confs.length : 0 };
   }
 }
 

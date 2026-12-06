@@ -98,5 +98,13 @@ describe("README headline", () => {
     const s = j("chaos.json").variants.all_defenses.summary;
     expect(read("README.md")).toContain(`${s.invoices.toLocaleString("en-US")} invoices under injected faults, ${s.lostInvoices} lost, ${s.duplicateBills}\nduplicate Bills on one known residual path`);
     expect(s.residualSeedsWithDuplicate).toBe(1);
+    const a = j("recovery_agent.json").summary.all.agent;
+    if (a.n === 0) expect(read("README.md")).toContain(`its LLM arm has **not been run yet (0/${a.notRun} cases)**`);
+  });
+});
+
+describe("results agree with each other", () => {
+  it("roi.json uses the measured cost from cost.json", () => {
+    expect(j("roi.json").measured.llmUsdPerInvoice).toBe(j("cost.json").perInvoiceUsdMean);
   });
 });

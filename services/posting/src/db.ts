@@ -28,8 +28,10 @@ export function connect(url = BASE_URL, max = 10): Db {
  * than the token refresh. The connecting login must be a member of ipa_readonly.
  */
 export function connectReadOnly(url = BASE_URL, max = 4): Db {
-  const pool = connect(url, max);
-  pool.on("connect", (c) => void c.query("set role ipa_readonly").catch(() => undefined));
+  // The role is a startup parameter of every connection: a session that cannot take it fails to connect at all,
+  // instead of silently running with the login's privileges.
+  const pool = new pg.Pool({ connectionString: url, max, options: "-c role=ipa_readonly" });
+  pool.on("error", () => {});
   return pool;
 }
 

@@ -18,7 +18,7 @@ COPY apps/review/package.json apps/review/
 # tsx runs the TypeScript sources directly (no build step); the review UI is not part of this image.
 RUN npm ci --include=dev --workspaces --include-workspace-root --ignore-scripts \
  && npm cache clean --force
-COPY tsconfig.json ./
+COPY tsconfig.json tsconfig.base.json ./
 COPY packages packages
 COPY services services
 COPY cache/replay cache/replay
