@@ -12,7 +12,7 @@ export interface Fields {
   subtotalMinor: number | null; taxMinor: number | null; freightMinor: number | null; totalMinor: number | null; lines: Line[];
   lineCurrency?: string | null;
 }
-export interface ListRow { id: number; status: string; decision: string | null; source_name: string; vendor: string | null; invoice_number: string | null; total_minor: number | null; currency: string | null; reasons: string[]; open_recovery: number; updated_at: string }
+export interface ListRow { id: number; status: string; decision: string | null; source_name: string; vendor: string | null; invoice_number: string | null; total_minor: number | null; currency: string | null; reasons: string[]; open_recovery: number; updated_at: string; has_draft?: boolean | null }
 export interface Detail {
   invoice: {
     id: number; status: string; decision: string | null; source_name: string; source_mime: string; fields: Fields; content_hash: string; version: number;

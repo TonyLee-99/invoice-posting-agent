@@ -51,6 +51,7 @@ a { color: var(--accent); text-decoration: none; }
 .grid input.changed { border-color: var(--accent); background: var(--accent-soft); }
 .grid input.flag { border-color: #f0b4ad; background: #fff7f6; }
 .conf { font: 11px var(--mono); text-align: right; padding: 2px 5px; border-radius: 4px; }
+.conf.edited { color: var(--muted, #555); background: transparent; border: 1px solid currentColor; white-space: nowrap; }
 .conf.hi { color: var(--ok); background: var(--ok-soft); } .conf.mid { color: var(--warn); background: var(--warn-soft); } .conf.lo { color: var(--bad); background: var(--bad-soft); }
 table.lines { width: 100%; border-collapse: collapse; font-size: 12px; }
 table.lines th { text-align: left; color: var(--faint); font-weight: 600; font-size: 11px; padding: 4px 6px; border-bottom: 1px solid var(--line); }

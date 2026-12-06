@@ -10,8 +10,8 @@
   "openRecovery": 1,
   "lastReconciliation": {
    "id": 1,
-   "started_at": "2026-12-06T15:37:01.580Z",
-   "finished_at": "2026-12-06T15:37:01.598Z",
+   "started_at": "2026-12-06T16:13:12.369Z",
+   "finished_at": "2026-12-06T16:13:12.403Z",
    "status": "complete",
    "checkpoint": 11,
    "counts": {

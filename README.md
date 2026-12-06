@@ -1,10 +1,8 @@
 # invoice-posting-agent
 
-**An accounts-payable service that posts vendor invoices to QuickBooks Online without duplicate Bills or lost
-invoices: 0 lost and 0 duplicates in 257 non-residual fault-injection seeds (2 duplicate Bills in 1 of 43
-pre-declared residual-risk seeds, both caught by reconciliation), and 10/10 posted on the real QuickBooks sandbox with
-a worker killed mid-post. The LLM extracts and explains; deterministic code decides, posts and gates every recovery
-action.**
+**Posts vendor invoices to QuickBooks Online without paying twice: 4,180 invoices under injected faults, 0 lost, 2
+duplicate Bills on one known residual path (caught by reconciliation); 10/10 on the real QBO sandbox with a worker
+killed mid-post. The LLM extracts and explains; deterministic code decides, posts and gates every recovery action.**
 
 [![ci](https://github.com/TonyLee-99/invoice-posting-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/TonyLee-99/invoice-posting-agent/actions/workflows/ci.yml)
 ![license](https://img.shields.io/badge/license-MIT-blue)

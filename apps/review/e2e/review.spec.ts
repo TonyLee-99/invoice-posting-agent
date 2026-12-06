@@ -13,6 +13,7 @@ test("review queue: an edit changes the content hash, approval binds the new has
   const first = page.locator("[data-testid^=row-]").first();
   await first.click();
   await expect(page.getByTestId("status")).toHaveText(/NEEDS REVIEW/);
+  await expect(page.getByTestId("edited-dueDate")).toContainText("maria.ap"); // a person's value is marked, not scored
   await page.waitForTimeout(1200); // let the document render for the screenshot
   await page.screenshot({ path: `${IMG}/review-queue.png` });
 
@@ -23,7 +24,14 @@ test("review queue: an edit changes the content hash, approval binds the new has
   await expect(page.locator(".hash")).not.toHaveText(hashBefore ?? "");
   await expect(page.getByTestId("status")).toHaveText(/NEEDS REVIEW/);
 
+  // The seeded demo has maria.ap (approver) correcting this invoice earlier: four-eyes covers every edit, not only
+  // the latest one, so she is refused even though the clerk edited after her. The controller, who edited nothing, approves.
   await page.getByTestId("acting-as").locator("select").selectOption("approver");
+  await expect(page.getByTestId("status")).toHaveText(/NEEDS REVIEW/);
+  await page.getByTestId("approve").click();
+  await expect(page.getByTestId("error")).toContainText(/you edited this invoice/);
+  await expect(page.getByTestId("status")).toHaveText(/NEEDS REVIEW/);
+  await page.getByTestId("acting-as").locator("select").selectOption("controller");
   await expect(page.getByTestId("status")).toHaveText(/NEEDS REVIEW/);
   await page.getByTestId("approve").click();
   await expect(page.getByTestId("status")).toHaveText(/APPROVED|POSTING|POSTED/);

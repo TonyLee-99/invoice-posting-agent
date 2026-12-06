@@ -92,3 +92,11 @@ describe("duplicate-arrival numbers", () => {
     expect(r).toContain(`the ${d.missesStoppedForOtherReason} misses were held or rejected`);
   });
 });
+
+describe("README headline", () => {
+  it("quotes results/chaos.json", () => {
+    const s = j("chaos.json").variants.all_defenses.summary;
+    expect(read("README.md")).toContain(`${s.invoices.toLocaleString("en-US")} invoices under injected faults, ${s.lostInvoices} lost, ${s.duplicateBills}\nduplicate Bills on one known residual path`);
+    expect(s.residualSeedsWithDuplicate).toBe(1);
+  });
+});

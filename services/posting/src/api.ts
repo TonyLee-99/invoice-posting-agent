@@ -43,6 +43,7 @@ export async function listInvoices(db: Db, status?: string) {
     `select i.id, i.status, i.decision, i.source_name, i.source_mime, i.fields->>'vendorName' as vendor, i.fields->>'invoiceNumber' as invoice_number,
             (i.fields->>'totalMinor')::bigint as total_minor, i.fields->>'currency' as currency, i.updated_at,
             coalesce((select jsonb_agg(d->>'code') from jsonb_array_elements(i.match->'route'->'reasons') d), '[]') as reasons,
+            (i.explanation ? 'explanation' and not (i.explanation ? 'error') and coalesce((i.explanation->>'withheld')::boolean, false) = false) as has_draft,
             (select count(*) from recovery_queue q where q.invoice_id = i.id and q.resolved_at is null)::int as open_recovery
        from invoices i ${status ? "where i.status = $1" : ""} order by i.id`,
     status ? [status] : [],

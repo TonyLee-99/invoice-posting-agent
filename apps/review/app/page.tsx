@@ -63,9 +63,9 @@ export default function ReviewPage() {
     void load().then((l) => {
       const want = Number(new URLSearchParams(window.location.search).get("id"));
       const linked = l.find((r) => r.id === want);
-      // Open on the review queue with its top row selected (or on a linked invoice).
+      // Open on the review queue (or on a linked invoice), preferring a held invoice with a recorded vendor draft.
       if (!linked && l.some((r) => r.status === "NEEDS_REVIEW")) setFilter("NEEDS_REVIEW");
-      const first = linked ?? l.find((r) => r.status === "NEEDS_REVIEW") ?? l[0];
+      const first = linked ?? l.find((r) => r.status === "NEEDS_REVIEW" && r.has_draft) ?? l.find((r) => r.status === "NEEDS_REVIEW") ?? l[0];
       if (first) setSel(first.id);
     });
   }, [load]);
@@ -85,6 +85,12 @@ export default function ReviewPage() {
   const inv = d?.invoice;
   const f = inv?.fields;
   const conf = inv?.extraction_meta?.confidence ?? {};
+  // A field a person changed shows who changed it, not the model's confidence in the value it replaced.
+  const editedBy = useMemo(() => {
+    const m: Record<string, string> = {};
+    for (const a of [...(d?.audit ?? [])].sort((x, y) => x.id - y.id)) if (a.action === "edit") for (const k of (a.detail?.changed as string[] | undefined) ?? []) m[k] = a.actor;
+    return m;
+  }, [d]);
   const reasons = inv?.match?.route?.reasons ?? inv?.match?.discrepancies ?? [];
   const flaggedLines = new Set(reasons.filter((r) => r.lineIndex !== undefined).map((r) => r.lineIndex));
   const editable = inv && ["NEEDS_REVIEW", "MATCHED", "AUTO_APPROVED", "APPROVED", "REJECTED"].includes(inv.status) && !STATIC;
@@ -219,7 +225,7 @@ export default function ReviewPage() {
                 <div className="grid">
                   {FIELD_ROWS.map((row) => (
                     <FieldRow key={row.key} row={row} value={draft[row.key] ?? toInput(f, row.key, row.money)} original={toInput(f, row.key, row.money)}
-                      flag={fieldFlag(row.key)} conf={row.conf ? conf[row.conf] : undefined} disabled={!editable}
+                      flag={fieldFlag(row.key)} conf={row.conf ? conf[row.conf] : undefined} editedBy={editedBy[row.key]} disabled={!editable}
                       onChange={(v) => setDraft((p) => { const n = { ...p, [row.key]: v }; if (v === toInput(f, row.key, row.money)) delete n[row.key]; return n; })} />
                   ))}
                 </div>
@@ -271,13 +277,13 @@ export default function ReviewPage() {
   );
 }
 
-function FieldRow(p: { row: (typeof FIELD_ROWS)[number]; value: string; original: string; flag: boolean; conf: number | undefined; disabled: boolean; onChange: (v: string) => void }) {
+function FieldRow(p: { row: (typeof FIELD_ROWS)[number]; value: string; original: string; flag: boolean; conf: number | undefined; editedBy?: string; disabled: boolean; onChange: (v: string) => void }) {
   return (
     <>
       <label htmlFor={`f-${p.row.key}`}>{p.row.label}</label>
       <input id={`f-${p.row.key}`} data-testid={`field-${p.row.key}`} value={p.value} disabled={p.disabled}
         className={p.value !== p.original ? "changed" : p.flag ? "flag" : ""} onChange={(e) => p.onChange(e.target.value)} />
-      <Conf v={p.conf} />
+      {p.editedBy ? <span className="conf edited" data-testid={`edited-${p.row.key}`} title="value entered by a person">edited · {p.editedBy}</span> : <Conf v={p.conf} />}
     </>
   );
 }
