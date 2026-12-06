@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mkdtempSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { CachedClient, FileCache, ReplayMissError, RetryingClient, extractJson, listPriceUsd } from "../src/index.ts";
+import { CachedClient, DeadlineError, FileCache, PermanentLLMError, ReplayMissError, RetryingClient, extractJson, listPriceUsd } from "../src/index.ts";
 import { childEnv } from "../src/claude-cli.ts";
 import type { LLMClient, LLMRequest, LLMResponse } from "../src/index.ts";
 
@@ -76,6 +76,20 @@ describe("RetryingClient (bounded retries, full jitter, deadline)", () => {
     const down: LLMClient = { name: "d", complete: async () => (m++, Promise.reject(new Error("down"))) };
     await expect(new RetryingClient(down, { attempts: 10, deadlineMs: 0, sleep: async () => {} }).complete(req)).rejects.toThrow(/down/);
     expect(m).toBe(1);
+  });
+  it("deadline only checked before sleeping (review 2026-12): a try still running at the deadline is cut off", async () => {
+    let n = 0;
+    const hung: LLMClient = { name: "h", complete: () => (n++, new Promise<LLMResponse>(() => {})) };
+    const t0 = Date.now();
+    await expect(new RetryingClient(hung, { attempts: 3, deadlineMs: 50 }).complete(req)).rejects.toBeInstanceOf(DeadlineError);
+    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(n).toBe(1);
+  });
+  it("a permanent error (logged out, refusal) is not retried", async () => {
+    let n = 0;
+    const out: LLMClient = { name: "o", complete: async () => (n++, Promise.reject(new PermanentLLMError("claude-cli error: not logged in"))) };
+    await expect(new RetryingClient(out, { attempts: 3, sleep: async () => {} }).complete(req)).rejects.toThrow(/not logged in/);
+    expect(n).toBe(1);
   });
 });
 

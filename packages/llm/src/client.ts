@@ -2,7 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { appendFileSync, mkdirSync } from "node:fs";
 import type { LLMClient, LLMRequest, LLMResponse } from "./types.ts";
-import { ReplayMissError } from "./types.ts";
+import { PermanentLLMError, ReplayMissError } from "./types.ts";
 import { FileCache, cacheKey } from "./cache.ts";
 import { ClaudeCliClient } from "./claude-cli.ts";
 import { AnthropicClient } from "./anthropic.ts";
@@ -79,11 +79,13 @@ export interface RetryOptions {
   maxDelayMs?: number;
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
+  now?: () => number;
 }
 
 /**
- * Bounded retries with full-jitter exponential backoff and a total deadline. Each try is bounded by the backend's
- * own timeout (claude-cli kills the subprocess). Replay misses are never retried.
+ * Bounded retries with full-jitter exponential backoff and a total deadline that also cuts off a running try. Each try
+ * is bounded by the backend's own timeout (claude-cli kills the subprocess). Replay misses and permanent errors
+ * (logged out, refusal, unparseable output) are never retried.
  */
 export class RetryingClient implements LLMClient {
   readonly name: string;
@@ -97,19 +99,29 @@ export class RetryingClient implements LLMClient {
     const deadline = Date.now() + (this.o.deadlineMs ?? 300_000);
     const sleep = this.o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
     const random = this.o.random ?? Math.random;
+    const now = this.o.now ?? Date.now;
     for (let i = 1; ; i++) {
       try {
-        return await this.inner.complete(req);
+        return await withDeadline(this.inner.complete(req), deadline - now(), this.o.deadlineMs ?? 300_000);
       } catch (e) {
-        if (e instanceof ReplayMissError || i >= attempts) throw e;
+        if (e instanceof ReplayMissError || e instanceof PermanentLLMError || e instanceof DeadlineError || i >= attempts) throw e;
         const cap = Math.min(this.o.maxDelayMs ?? 10_000, (this.o.baseDelayMs ?? 1_000) * 2 ** (i - 1));
         const delay = Math.round(random() * cap);
-        if (Date.now() + delay >= deadline) throw e;
+        if (now() + delay >= deadline) throw e;
         this.retries++;
         await sleep(delay);
       }
     }
   }
+}
+
+export class DeadlineError extends Error {}
+
+/** The total deadline holds end to end: a try still running when it passes is abandoned (its backend timeout kills it). */
+function withDeadline<T>(p: Promise<T>, leftMs: number, totalMs: number): Promise<T> {
+  if (leftMs <= 0) return p; // only the first try of a zero deadline; retries are never started past it
+  let t: NodeJS.Timeout;
+  return Promise.race([p, new Promise<never>((_, rej) => (t = setTimeout(() => rej(new DeadlineError(`LLM deadline of ${totalMs} ms passed`)), leftMs)))]).finally(() => clearTimeout(t));
 }
 
 export type BackendName = "replay" | "claude-cli" | "anthropic" | "auto";

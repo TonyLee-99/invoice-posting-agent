@@ -1,4 +1,7 @@
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -81,9 +84,11 @@ export class Parser {
   private async ocrPdf(file: string, pages: number): Promise<Omit<ParsedDoc, "ms" | "sha256">> {
     const dir = mkdtempSync(path.join(os.tmpdir(), "ipa-pdf-"));
     try {
-      execFileSync("pdftoppm", ["-r", "200", "-png", file, path.join(dir, "p")], { stdio: "ignore" });
-    } catch {
-      throw new Error("scanned PDF needs pdftoppm (poppler) for OCR");
+      // Async with a timeout: a large scan must not block the API's event loop or hang the request.
+      await execFileAsync("pdftoppm", ["-r", "200", "-png", file, path.join(dir, "p")], { timeout: 60_000 });
+    } catch (e) {
+      const err = e as NodeJS.ErrnoException & { killed?: boolean };
+      throw new Error(err.code === "ENOENT" ? "scanned PDF needs pdftoppm (poppler) for OCR" : err.killed ? "pdftoppm timed out after 60 s" : `pdftoppm failed: ${err.message.slice(0, 200)}`, { cause: e });
     }
     const texts: string[] = [];
     const confs: number[] = [];

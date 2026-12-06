@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { LLMClient, LLMRequest, LLMResponse } from "./types.ts";
+import { PermanentLLMError } from "./types.ts";
 import { cacheKey } from "./cache.ts";
 
 interface CliResult {
@@ -36,9 +37,15 @@ export class ClaudeCliClient implements LLMClient {
     if (req.effort) args.push("--effort", req.effort);
     const started = Date.now();
     const stdout = await run(this.opts.binary ?? "claude", args, req.prompt, this.cwd, this.opts.timeoutMs ?? 120_000);
-    const parsed = JSON.parse(stdout) as CliResult;
+    let parsed: CliResult;
+    try {
+      parsed = JSON.parse(stdout) as CliResult;
+    } catch {
+      throw new PermanentLLMError(`claude-cli printed non-JSON output: ${stdout.slice(0, 200)}`);
+    }
     if (parsed.is_error || typeof parsed.result !== "string") {
-      throw new Error(`claude-cli error: ${stdout.slice(0, 400)}`);
+      // The CLI reports logins, quota and bad flags this way; repeating the same call gets the same answer.
+      throw new PermanentLLMError(`claude-cli error: ${stdout.slice(0, 400)}`);
     }
     const u = parsed.usage ?? {};
     return {

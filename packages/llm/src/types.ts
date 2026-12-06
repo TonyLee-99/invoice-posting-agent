@@ -38,3 +38,6 @@ export class ReplayMissError extends Error {
     super(`replay cache miss for ${purpose} (${cacheKey}); run the live path (make reproduce) to record it`);
   }
 }
+
+/** A failure another try cannot fix (logged out, bad request, refusal); RetryingClient rethrows it at once. */
+export class PermanentLLMError extends Error {}
