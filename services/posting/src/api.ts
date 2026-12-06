@@ -119,8 +119,9 @@ export function buildApi(d: ApiDeps) {
     who(req, "clerk");
     const id = Id.parse(req.params).id;
     const inv = (await d.db.query("select i.source_name, i.source_mime, d.bytes, d.mime from invoices i left join documents d on d.sha256 = i.source_sha256 where i.id = $1", [id])).rows[0];
-    if (inv?.bytes) return reply.type(inv.mime).send(inv.bytes);
+    // A rendered preview (demo: page-1 PNG) wins over the stored original, which browsers cannot show in an <img>.
     const file = inv ? d.resolveDocument(inv.source_name) : null;
+    if (!file && inv?.bytes) return reply.type(inv.mime).send(inv.bytes);
     if (!file) return reply.status(404).send({ error: "no document" });
     return reply.type(file.endsWith(".png") ? "image/png" : inv.source_mime).send(createReadStream(file));
   });

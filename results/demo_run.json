@@ -2,39 +2,40 @@
  "invoices": 41,
  "stats": {
   "byStatus": {
-   "RECONCILED": 8,
+   "RECONCILED": 9,
    "RECOVERY": 1,
    "REJECTED": 6,
-   "NEEDS_REVIEW": 26
+   "NEEDS_REVIEW": 25
   },
   "openRecovery": 1,
   "lastReconciliation": {
    "id": 1,
-   "started_at": "2026-11-11T14:14:32.431Z",
-   "finished_at": "2026-11-11T14:14:32.447Z",
+   "started_at": "2026-12-06T15:37:01.580Z",
+   "finished_at": "2026-12-06T15:37:01.598Z",
    "status": "complete",
-   "checkpoint": 10,
+   "checkpoint": 11,
    "counts": {
     "runId": 1,
     "status": "complete",
     "changed": 1,
-    "checked": 8,
+    "checked": 9,
     "missing": 0,
     "orphans": 0,
-    "reconciled": 7,
-    "scannedBills": 9
-   }
+    "reconciled": 8,
+    "scannedBills": 10
+   },
+   "error": null
   }
  },
  "reconciliation": {
   "runId": 1,
   "status": "complete",
-  "checked": 8,
-  "reconciled": 7,
+  "checked": 9,
+  "reconciled": 8,
   "missing": 0,
   "changed": 1,
   "orphans": 0,
-  "scannedBills": 9
+  "scannedBills": 10
  },
  "backend": "replay",
  "model": "claude-haiku-5-5"

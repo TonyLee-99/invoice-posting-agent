@@ -64,3 +64,15 @@ describe("recovery investigator numbers", () => {
     expect(pre.cases.sha256).toBe(j("recovery_agent.json").casesSha256);
   });
 });
+
+describe("README recovery row", () => {
+  it("quotes results/recovery_agent.json", () => {
+    const s = j("recovery_agent.json").summary.all;
+    const r = read("README.md");
+    expect(r).toContain(`runbook rules + deterministic gate: **${s.runbook_validated.correct}/${s.runbook_validated.n}** correct, **${s.runbook_validated.unsafeFinal}** unsafe`);
+    expect(r).toContain(`shipped runbook rules alone: ${s.runbook.correct}/${s.runbook.n}, **${s.runbook.unsafeRaw} unsafe**`);
+    if (s.agent.n === 0) expect(r).toContain("LLM investigator: **not run yet**");
+    const c = j("extraction.json").calibrationError;
+    expect(r).toContain(`Brier score (${c.routingScore.brier.toFixed(3)}) is no better than the model's raw self-report (${c.rawSelfReport.brier.toFixed(3)})`);
+  });
+});

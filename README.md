@@ -1,19 +1,20 @@
 # invoice-posting-agent
 
 **An accounts-payable service that posts vendor invoices to QuickBooks Online without duplicate Bills or lost
-invoices: 0 lost and 0 duplicates in 257 non-residual fault-injection seeds (1 duplicate in 43 pre-declared
-residual-risk seeds, caught by reconciliation), and 10/10 posted on the real QuickBooks sandbox with a worker
-killed mid-post.**
+invoices: 0 lost and 0 duplicates in 257 non-residual fault-injection seeds (2 duplicate Bills in 1 of 43
+pre-declared residual-risk seeds, both caught by reconciliation), and 10/10 posted on the real QuickBooks sandbox with
+a worker killed mid-post. The LLM extracts and explains; deterministic code decides, posts and gates every recovery
+action.**
 
 [![ci](https://github.com/TonyLee-99/invoice-posting-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/TonyLee-99/invoice-posting-agent/actions/workflows/ci.yml)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 ![typescript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 
-![Review UI: queue, document, extracted fields with confidence, deterministic findings, drafted vendor email](docs/img/static-demo.png)
+![Review UI: queue with reason chips, the document, extracted fields with per-field confidence, and the deterministic reason the invoice was held](docs/img/static-demo.png)
 
 | business problem | what I built | measured results |
 |---|---|---|
-| AP teams key invoices into QuickBooks by hand; the costly failures are on the **write**: a Bill entered twice is paid twice, a lost one becomes a late fee. | Upload → parse/OCR → LLM extraction (zod-validated, per-field confidence) → **deterministic** 3-way match → routing → review UI with approvals bound to a content hash → transactional outbox → worker posts with a stable `requestid` after querying first → nightly reconciliation → recovery queue. | Chaos (emulator, 300 seeds, injected faults): **0** lost, **0** duplicates in the 257 non-residual seeds, **2** in the 43 residual-risk seeds (one seed); all defenses off: **88 of 100** seeds produce duplicates. Extraction F1 **0.941** (95% CI 0.889–0.981) vs **0.765** regex baseline on 40 synthetic public benchmark invoices. Auto-approval **8/8** correct (n=8, Wilson 95% CI 0.68–1.00). **$0.0012** LLM cost per invoice. |
+| AP teams key invoices into QuickBooks by hand; the costly failures are on the **write**: a Bill entered twice is paid twice, a lost one becomes a late fee. | Upload (stored before extraction) → parse/OCR → LLM extraction (zod-validated, per-field confidence) → **deterministic** 2/3-way match with PO reservations → routing → review UI with role-based API keys, four-eyes approval bound to a content hash → transactional outbox → worker posts with a stable `requestid` after querying first → scheduled reconciliation → recovery queue with a read-only investigator agent (tools also served over MCP) behind a deterministic gate. | Chaos (emulator, 300 seeds, injected faults): **0** lost, **0** duplicates in the 257 non-residual seeds, **2** in the 43 residual-risk seeds (one seed); all defenses off: **88 of 100** seeds produce duplicates. Extraction F1 **0.941** (95% CI 0.889–0.981) vs **0.765** regex baseline on 40 synthetic public benchmark invoices. Auto-approval **8/8** correct (n=8, Wilson 95% CI 0.68–1.00). **$0.0012** LLM cost per invoice. |
 
 ### What ran live (QuickBooks Online sandbox, 2026-11-11)
 | run | result | source |
@@ -45,8 +46,9 @@ flowchart LR
   O --> W[Workers: SKIP LOCKED claim,<br/>lease + fencing]
   W -->|1 query by DocNumber| Q[(QuickBooks Online<br/>emulator / real adapter)]
   W -->|2 create Bill ?requestid=| Q
-  W -->|uncertain| RQ[Recovery queue + runbook]
-  N[Nightly reconciliation<br/>ledger wins] --> Q
+  W -->|uncertain| RQ[Recovery queue]
+  RQ --> IA[Investigator agent: read-only tools,<br/>also over MCP] --> G{Deterministic gate} --> P[Person executes<br/>via RecoveryDesk]
+  N[Scheduled reconciliation<br/>ledger wins] --> Q
   N --> RQ
 ```
 
@@ -59,12 +61,14 @@ response for a repeat), **query-before-every-write** by DocNumber with an integr
 
 ```bash
 make init                         # npm ci + Playwright browser; needs Node 24 and Postgres 16 on localhost
-make check                        # lint, types, 105 unit/fault tests, 50-seed chaos, replay eval diff — zero LLM calls
+make check                        # lint, types, 309 unit/fault/API tests, 50-seed chaos, replay eval diffs — zero LLM calls
 make demo & npm run dev -w @ipa/review   # API + worker + QBO emulator on :4000, review UI on :3000
 ```
 
-`make reproduce` runs the live path (parsing/OCR + `claude -p --model claude-haiku-5-5`, at most 4 concurrent) and
-re-records `results/`. `make chaos-full` re-runs the 300-seed chaos + ablations. Sizes are knobs:
+`make reproduce` runs the live path (parsing/OCR + `claude -p --model claude-haiku-5-5`, at most 2 concurrent) and
+re-records `results/`. `docker compose up --build` runs Postgres, migrations, the emulator, API, worker and
+reconciler (demo keys; the app connects with a least-privilege role). `make trace-demo` writes an OpenTelemetry trace
+(GenAI conventions) to `results/traces/`. `make mcp` serves the recovery investigator's read-only tools over MCP. `make chaos-full` re-runs the 300-seed chaos + ablations. Sizes are knobs:
 `npx tsx eval/run.ts --n 232` (the whole test split), `make chaos SEEDS=500`.
 
 ### Run against the real QuickBooks sandbox
@@ -92,6 +96,7 @@ Without credentials each target prints `SKIP` and exits 0; the same scripts are 
 | Drafted vendor emails with only grounded numbers | **9 / 9** (1 not re-run; first run 4/10, fixed: INC-6); ungrounded drafts are withheld at runtime | — | `results/drafts.json` |
 | End to end on extracted fields (threshold 0.9) | **23/40** match the expected outcome; clean invoices auto-approved **8/24** (16 held for a person) | — | `results/routing.json` |
 | LLM cost / latency per invoice | **$0.0012**, p50 9.3 s (mostly `claude -p` process start) | — | `results/cost.json` |
+| Recovery decisions on 42 frozen **Simulated** recovery items (14 scenarios; labels and metrics pre-registered) | runbook rules + deterministic gate: **30/42** correct, **0** unsafe; LLM investigator: **not run yet** | shipped runbook rules alone: 27/42, **6 unsafe** (retry of a hand-keyed copy, confirming an uncleared outage) | `results/recovery_agent.json` |
 
 Error analysis, calibration table and provenance: `docs/EVAL.md`. Real bugs found by the suite: `docs/INCIDENTS.md`.
 
@@ -115,7 +120,13 @@ Emulator differences and every QBO assumption with its source: `docs/QBO_SEMANTI
   to the query. It happened in 1 of 43 residual-eligible chaos seeds (seed 100, 2 duplicate Bills) and reconciliation caught both.
 - Chaos and fault numbers come from the emulator; the live sandbox runs are one contract check and one 10-invoice demo.
 - Requestid retention is unpublished by Intuit and not measured; concurrency semantics were observed live (425).
-- Confidence is a heuristic score (monotone with accuracy in the table), not a fitted calibrator.
+- Confidence is a heuristic score (monotone with accuracy in the table), not a fitted calibrator; on the 40 documents
+  its Brier score (0.042) is no better than the model's raw self-report (0.040).
+- The recovery investigator's LLM arm has not been measured: the subscription CLI used for $0 runs was logged out when
+  it was built. Only the deterministic arms have numbers. One of the 10 eval drafts and most demo drafts have no
+  recorded reply after the matcher fixes changed their inputs; they show as "no draft", not as text.
+- The container stack is validated with `docker compose config` and the same processes were run natively; the images
+  were not built here (no Docker daemon).
 - Credit notes, payments and tax codes are out of scope.
 
 ## From demo to production

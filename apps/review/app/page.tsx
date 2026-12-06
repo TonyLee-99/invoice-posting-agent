@@ -194,13 +194,20 @@ export default function ReviewPage() {
                 <div className="sec">
                   <h3>Assistant draft <span>{inv.extraction_meta?.model ?? ""}</span></h3>
                   <div className="ai">
-                    <div className="tag">Explanation (LLM, advisory)</div>
-                    <p>{inv.explanation.explanation ?? inv.explanation.error}</p>
-                    {inv.explanation.withheld && <div className="tag" style={{ marginTop: 10 }}>Email draft withheld: it contained numbers that are not in the findings ({(inv.explanation.ungroundedNumbers ?? []).join(", ")})</div>}
-                    {inv.explanation.email_body && !inv.explanation.withheld && (
+                    {inv.explanation.error ? (
+                      <div className="tag">No draft: the model call failed or returned the wrong shape. The reasons above are complete without it.</div>
+                    ) : inv.explanation.withheld ? (
+                      <div className="tag">Draft withheld: it used numbers that are not in the findings ({(inv.explanation.ungroundedNumbers ?? []).join(", ")})</div>
+                    ) : (
                       <>
-                        <div className="tag" style={{ marginTop: 10 }}>Vendor email draft — not sent</div>
-                        <div className="email"><b>{inv.explanation.email_subject}</b>{"\n\n"}{inv.explanation.email_body}</div>
+                        <div className="tag">Explanation (LLM, advisory)</div>
+                        <p>{inv.explanation.explanation}</p>
+                        {inv.explanation.email_body && (
+                          <>
+                            <div className="tag" style={{ marginTop: 10 }}>Vendor email draft — not sent</div>
+                            <div className="email"><b>{inv.explanation.email_subject}</b>{"\n\n"}{inv.explanation.email_body}</div>
+                          </>
+                        )}
                       </>
                     )}
                   </div>
