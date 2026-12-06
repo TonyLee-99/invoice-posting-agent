@@ -16,6 +16,8 @@ import type { LLMClient } from "@ipa/llm";
 import { LiveSource } from "./investigator/source.ts";
 import { runbookProposal, toResolution, validateProposal } from "./investigator/proposal.ts";
 import { investigate } from "./investigator/agent.ts";
+import type { AlertThresholds } from "./alerts.ts";
+import { checkAlerts } from "./alerts.ts";
 
 const UPLOAD_MIME = ["application/pdf", "image/png", "image/jpeg"];
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -39,6 +41,8 @@ export interface ApiDeps {
   maxUploadBytes?: number;
   /** Uploads waiting for intake (status RECEIVED) above which new uploads get 429 (default 50). */
   maxIntakeBacklog?: number;
+  /** Alert thresholds for /api/alerts (default: docs/RUNBOOK.md "Alerts"). */
+  alertThresholds?: AlertThresholds;
   /** RecoveryDesk quiet period (default 120 s; tests use 0). */
   recoveryQuietPeriodMs?: number;
   /** LLM for the recovery investigator; without it the investigate route returns the runbook rules' proposal only. */
@@ -121,6 +125,12 @@ export function buildApi(d: ApiDeps) {
     const extra = d.ready ? await d.ready() : { ok: true, detail: {} };
     const ok = checks.db === "ok" && extra.ok;
     return reply.status(ok ? 200 : 503).send({ ok, ...checks, ...extra.detail });
+  });
+  // For a monitor or pager: counts and ages only (no invoice data), so it is open like /api/ready. Always 200; the
+  // caller alerts on `firing`. It reads the database, so it sees a stopped worker or reconciler.
+  app.get("/api/alerts", async () => {
+    const { metrics, alerts } = await checkAlerts(d.db, d.alertThresholds);
+    return { firing: alerts.length, alerts, metrics };
   });
   app.get("/api/whoami", async (req) => who(req, "clerk"));
   app.get("/api/stats", async (req) => (who(req, "clerk"), stats(d.db)));

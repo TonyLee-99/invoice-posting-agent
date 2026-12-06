@@ -21,13 +21,27 @@
 - Rollback: stop workers (outbox rows wait), deploy the previous version, start workers. Never delete outbox rows.
 
 ## Alerts
-| alert | meaning | action |
-|---|---|---|
-| recovery item open > 24 h | an invoice is parked with an uncertain or conflicting outcome | §3 |
-| reconciliation `partial` | QBO unavailable during the nightly run | rerun; nothing was concluded from missing pages |
-| reconciliation `orphan_remote_bill` | a Bill with our marker no posting claims: a duplicate or a lost link | §4 |
-| auth circuit open (open `auth_failure` recovery item) | token refresh failed (revoked app, expired refresh token, token endpoint down) | re-run OAuth connect, then `confirm_auth_restored`; jobs stay pending |
-| outbox oldest pending > 1 h | workers down or QBO throttling | check workers, 429 rate |
+Computed from the database by `services/posting/src/alerts.ts`, so a stopped worker or reconciler is seen even while
+the API is healthy. `GET /api/alerts` (open, counts and ages only) returns `{ firing, alerts, metrics }` for a poller;
+the API process also checks every minute (`IPA_ALERT_CHECK_MS`) and logs one `alert firing` warn line when an alert
+starts and one `alert cleared` line when it stops, for a log-based pager. Tested in `services/posting/test/alerts.test.ts`.
+
+| alert code | fires when | meaning | action |
+|---|---|---|---|
+| `outbox_stale` | a ready posting job (pending and due, or in_flight with an expired lease) is older than 1 h | workers down or QBO throttling | check workers, 429 rate |
+| `worker_silent` | a ready job has waited > 10 min and no posting attempt started in 10 min (not while the auth circuit is open) | no worker is running | start or restart `bin/worker.ts` |
+| `intake_stale` | an upload is still RECEIVED after 15 min | intake sweep not running or failing | check API logs for `intake sweep failed` |
+| `recovery_open_old` | a recovery item is open > 24 h | an invoice is parked with an uncertain or conflicting outcome | §3 |
+| `auth_circuit_open` | an `auth_failure` recovery item is open | token refresh failed (revoked app, expired refresh token, token endpoint down) | re-run OAuth connect, then `confirm_auth_restored`; jobs stay pending |
+| `reconciliation_stale` | no complete reconciliation finished in 26 h (or none ever) | the nightly run is not running | run `bin/reconcile.ts`, check its schedule |
+| `reconciliation_failed` | the latest run is `failed` or `partial` | QBO unavailable during the run | rerun; nothing was concluded from missing pages |
+| `extraction_failures` | more than 10 uploads routed as `extraction_failed` in the last hour | parser or LLM outage | check the LLM backend; the uploads are kept |
+
+A reconciliation finding of `orphan_remote_bill` (a Bill with our marker no posting claims) opens a recovery item; see §4.
+
+Intake limits (API): uploads over 10 MB get 413, other types 415, and while 50 uploads wait as RECEIVED new uploads
+get 429 with `Retry-After: 30` (nothing is stored). PDFs over 20 pages go to a person as `extraction_failed`. At most
+2 intakes run at once per API process; a per-invoice advisory claim stops two processes extracting the same upload.
 
 ## 3. Recovery queue procedures (scripted in `services/posting/src/recovery.ts`; the chaos runner uses the same code)
 - **unknown_outcome** (timeouts/5xx exhausted the retry budget): wait the quiet period (no attempt younger than the

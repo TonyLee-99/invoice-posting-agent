@@ -16,3 +16,4 @@ export * from "./drafts.ts";
 export * from "./investigator/index.ts";
 export * from "./telemetry.ts";
 export * from "./settings_env.ts";
+export * from "./alerts.ts";
