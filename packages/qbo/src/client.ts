@@ -110,7 +110,7 @@ export class QboClient {
       body: body.toString(),
     });
     const json = (await res.json()) as { access_token?: string; refresh_token?: string; expires_in?: number; x_refresh_token_expires_in?: number; error?: string };
-    if (!res.ok || !json.access_token || !json.refresh_token) throw new Error(`token endpoint ${res.status}: ${json.error ?? "unknown"}`);
+    if (!res.ok || !json.access_token || !json.refresh_token) throw new TokenEndpointError(res.status, json.error ?? "unknown");
     return {
       accessToken: json.access_token,
       refreshToken: json.refresh_token,
@@ -187,7 +187,8 @@ export class QboClient {
   }
 
   async listBills(startPosition: number, maxResults: number): Promise<Bill[]> {
-    return this.query(`select * from Bill STARTPOSITION ${startPosition} MAXRESULTS ${maxResults}`);
+    // Paging without an explicit order is not stable across pages; Id order is.
+    return this.query(`select * from Bill ORDERBY Id STARTPOSITION ${startPosition} MAXRESULTS ${maxResults}`);
   }
 
   /** Read one Bill by Id; null if QBO reports it missing/deleted. */
@@ -226,7 +227,9 @@ export class QboClient {
     const stored = await this.tokens.load();
     if (!stored) throw new AuthFailed("no tokens stored");
     let token = stored.tokens.accessToken;
-    if (stored.tokens.accessExpiresAt < Date.now() + 30_000) token = (await this.refresh(token)).accessToken;
+    // A refresh the token endpoint refuses (invalid_grant: revoked or expired refresh token) is an auth failure on
+    // the pre-emptive path too, not an unknown write outcome; nothing was sent to the Accounting API.
+    if (stored.tokens.accessExpiresAt < Date.now() + 30_000) token = (await this.refreshOrAuthFailed(token)).accessToken;
     for (let attempt = 0; attempt < 2; attempt++) {
       const res = await this.fetchWithTimeout(this.cfg.apiBaseUrl + path, {
         ...init,
@@ -235,13 +238,20 @@ export class QboClient {
       const text = await res.text();
       if (res.status !== 401) return { res, text };
       if (attempt === 1) throw new AuthFailed("401 after refresh");
-      try {
-        token = (await this.refresh(token)).accessToken;
-      } catch (e) {
-        throw new AuthFailed(`refresh failed: ${(e as Error).message}`);
-      }
+      token = (await this.refreshOrAuthFailed(token)).accessToken;
     }
     throw new AuthFailed("unreachable");
+  }
+
+  private async refreshOrAuthFailed(token: string): Promise<TokenSet> {
+    try {
+      return await this.refresh(token);
+    } catch (e) {
+      // Nothing was sent to the Accounting API, so this is never an unknown write outcome. invalid_grant (revoked or
+      // expired refresh token) needs a person to reconnect; a token-endpoint outage clears by itself. Both pause
+      // posting through the auth circuit instead of spending an invoice's uncertainty budget.
+      throw new AuthFailed(`refresh failed: ${(e as Error).message}`);
+    }
   }
 
   private async fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
@@ -256,6 +266,12 @@ export class QboClient {
 }
 
 class AuthFailed extends Error {}
+
+export class TokenEndpointError extends Error {
+  constructor(readonly status: number, readonly error: string) {
+    super(`token endpoint ${status}: ${error}`);
+  }
+}
 
 function parseFault(text: string): QboFault | null {
   try {

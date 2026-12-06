@@ -7,6 +7,7 @@ export const PRICES: Record<string, { input: number; output: number; cacheRead: 
 
 export function listPriceUsd(model: string, u: { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number }): number {
   const p = PRICES[model];
-  if (!p) return 0;
+  // An unknown model must not silently cost $0 in a results file.
+  if (!p) throw new Error(`no list price for model ${model}; add it to PRICES`);
   return (u.inputTokens * p.input + u.outputTokens * p.output + u.cacheReadTokens * p.cacheRead + u.cacheWriteTokens * p.cacheWrite) / 1e6;
 }

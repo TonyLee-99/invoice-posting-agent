@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, openSync, closeSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, openSync, closeSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import type { TokenStore } from "./client.ts";
@@ -36,7 +36,17 @@ export class FileTokenStore implements TokenStore {
       while (fd === null) {
         try {
           fd = openSync(lock, "wx");
+          writeFileSync(fd, String(process.pid));
         } catch {
+          // A process killed while holding the lock leaves the file behind; take it over if its owner is gone.
+          if (staleLock(lock)) {
+            try {
+              unlinkSync(lock);
+            } catch {
+              /* another process removed it first */
+            }
+            continue;
+          }
           if (Date.now() - t0 > 30_000) throw new Error("token refresh lock held for > 30 s");
           await new Promise((r) => setTimeout(r, 100));
         }
@@ -50,6 +60,24 @@ export class FileTokenStore implements TokenStore {
     });
     this.chain = run.catch(() => undefined);
     return run;
+  }
+}
+
+/** Lock file whose recorded pid is no longer running (or unreadable and older than a refresh can take). */
+export function staleLock(lock: string): boolean {
+  try {
+    const pid = Number(readFileSync(lock, "utf8"));
+    if (Number.isInteger(pid) && pid > 0) {
+      try {
+        process.kill(pid, 0);
+        return false;
+      } catch (e) {
+        return (e as NodeJS.ErrnoException).code === "ESRCH";
+      }
+    }
+    return Date.now() - statSync(lock).mtimeMs > 60_000;
+  } catch {
+    return false;
   }
 }
 

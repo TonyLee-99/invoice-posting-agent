@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { mkdtempSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { CachedClient, FileCache, ReplayMissError, extractJson } from "../src/index.ts";
+import { CachedClient, FileCache, ReplayMissError, RetryingClient, extractJson, listPriceUsd } from "../src/index.ts";
+import { childEnv } from "../src/claude-cli.ts";
 import type { LLMClient, LLMRequest, LLMResponse } from "../src/index.ts";
 
 class FakeLive implements LLMClient {
@@ -50,5 +51,43 @@ describe("extractJson", () => {
     expect(extractJson('Sure:\n```json\n{"a":1}\n```')).toEqual({ a: 1 });
     expect(extractJson('{"a":{"b":2}}')).toEqual({ a: { b: 2 } });
     expect(() => extractJson("nothing")).toThrow();
+  });
+});
+
+describe("RetryingClient (bounded retries, full jitter, deadline)", () => {
+  const ok = (req: LLMRequest): LLMResponse => ({ text: "ok", model: req.model, backend: "t", usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }, costUsd: 0, latencyMs: 0, cached: false, cacheKey: "k" });
+  const req: LLMRequest = { model: "claude-haiku-5-5", system: "s", prompt: "p", purpose: "t" };
+  it("retries a transient failure and stops after the attempt budget", async () => {
+    let n = 0;
+    const sleeps: number[] = [];
+    const flaky: LLMClient = { name: "f", complete: async (r) => (++n < 3 ? Promise.reject(new Error("exit 1")) : ok(r)) };
+    const c = new RetryingClient(flaky, { attempts: 3, sleep: async (ms) => void sleeps.push(ms), random: () => 0.5 });
+    expect((await c.complete(req)).text).toBe("ok");
+    expect(sleeps).toEqual([500, 1000]); // full jitter: random * min(cap, base * 2^i)
+    n = -10;
+    await expect(new RetryingClient(flaky, { attempts: 2, sleep: async () => {} }).complete(req)).rejects.toThrow(/exit 1/);
+  });
+  it("never retries a replay miss and gives up at the deadline", async () => {
+    let n = 0;
+    const miss: LLMClient = { name: "m", complete: async () => (n++, Promise.reject(new ReplayMissError("k", "t"))) };
+    await expect(new RetryingClient(miss, { sleep: async () => {} }).complete(req)).rejects.toBeInstanceOf(ReplayMissError);
+    expect(n).toBe(1);
+    let m = 0;
+    const down: LLMClient = { name: "d", complete: async () => (m++, Promise.reject(new Error("down"))) };
+    await expect(new RetryingClient(down, { attempts: 10, deadlineMs: 0, sleep: async () => {} }).complete(req)).rejects.toThrow(/down/);
+    expect(m).toBe(1);
+  });
+});
+
+describe("claude-cli subprocess environment", () => {
+  it("passes only the allow-listed variables (no API key, no database URL, no QBO secret)", () => {
+    const env = childEnv({ PATH: "/bin", HOME: "/h", ANTHROPIC_API_KEY: "sk-x", DATABASE_URL: "postgres://x", QBO_CLIENT_SECRET: "s" });
+    expect(env).toEqual({ PATH: "/bin", HOME: "/h" });
+  });
+});
+
+describe("list price", () => {
+  it("an unknown model is an error, not a silent $0", () => {
+    expect(() => listPriceUsd("claude-unknown", { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 })).toThrow(/no list price/);
   });
 });

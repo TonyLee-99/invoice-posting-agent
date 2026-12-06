@@ -159,3 +159,16 @@ describe("Bill create + requestid", () => {
     expect(await client.getBill(id)).toBeNull();
   });
 });
+
+describe("FileTokenStore stale lock", () => {
+  it("a lock left by a killed process is taken over; a live owner's lock is respected", async () => {
+    const { staleLock } = await import("../src/stores.ts");
+    const { mkdtempSync, writeFileSync } = await import("node:fs");
+    const dir = mkdtempSync(path.join(os.tmpdir(), "ipa-lock-"));
+    const lock = path.join(dir, "t.json.lock");
+    writeFileSync(lock, "999999"); // no such pid
+    expect(staleLock(lock)).toBe(true);
+    writeFileSync(lock, String(process.pid));
+    expect(staleLock(lock)).toBe(false);
+  });
+});

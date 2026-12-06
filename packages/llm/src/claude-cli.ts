@@ -35,7 +35,7 @@ export class ClaudeCliClient implements LLMClient {
     ];
     if (req.effort) args.push("--effort", req.effort);
     const started = Date.now();
-    const stdout = await run(this.opts.binary ?? "claude", args, req.prompt, this.cwd, this.opts.timeoutMs ?? 240_000);
+    const stdout = await run(this.opts.binary ?? "claude", args, req.prompt, this.cwd, this.opts.timeoutMs ?? 120_000);
     const parsed = JSON.parse(stdout) as CliResult;
     if (parsed.is_error || typeof parsed.result !== "string") {
       throw new Error(`claude-cli error: ${stdout.slice(0, 400)}`);
@@ -59,9 +59,21 @@ export class ClaudeCliClient implements LLMClient {
   }
 }
 
+/**
+ * The subprocess gets only what it needs to find its binary and its subscription login. Database URLs, QBO
+ * secrets and API keys in the parent's environment are not passed on (an API key would also switch billing).
+ */
+export const CHILD_ENV_ALLOW = ["PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "TMPDIR", "TERM", "XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN"];
+
+export function childEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = {};
+  for (const k of CHILD_ENV_ALLOW) if (env[k] !== undefined) out[k] = env[k];
+  return out;
+}
+
 function run(bin: string, args: string[], stdin: string, cwd: string, timeoutMs: number): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = spawn(bin, args, { cwd, stdio: ["pipe", "pipe", "pipe"], env: { ...process.env } });
+    const child = spawn(bin, args, { cwd, stdio: ["pipe", "pipe", "pipe"], env: childEnv(process.env) });
     let out = "";
     let err = "";
     const timer = setTimeout(() => {

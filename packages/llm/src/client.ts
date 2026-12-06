@@ -11,7 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(here, "../../..");
 export const DEFAULT_CACHE_DIR = path.join(REPO_ROOT, "cache", "replay", "llm");
 
-/** Limits concurrent live calls (rule: at most 4 concurrent `claude -p`). */
+/** Limits concurrent live calls (at most 4 concurrent `claude -p`). */
 class Semaphore {
   private active = 0;
   private readonly waiters: (() => void)[] = [];
@@ -70,6 +70,48 @@ export class CachedClient implements LLMClient {
   }
 }
 
+export interface RetryOptions {
+  /** Total tries per request, including the first. */
+  attempts?: number;
+  /** Give up once this much time has passed since the first try, even with tries left. */
+  deadlineMs?: number;
+  baseDelayMs?: number;
+  maxDelayMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+  random?: () => number;
+}
+
+/**
+ * Bounded retries with full-jitter exponential backoff and a total deadline. Each try is bounded by the backend's
+ * own timeout (claude-cli kills the subprocess). Replay misses are never retried.
+ */
+export class RetryingClient implements LLMClient {
+  readonly name: string;
+  retries = 0;
+  constructor(private readonly inner: LLMClient, private readonly o: RetryOptions = {}) {
+    this.name = inner.name;
+  }
+
+  async complete(req: LLMRequest): Promise<LLMResponse> {
+    const attempts = this.o.attempts ?? 3;
+    const deadline = Date.now() + (this.o.deadlineMs ?? 300_000);
+    const sleep = this.o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    const random = this.o.random ?? Math.random;
+    for (let i = 1; ; i++) {
+      try {
+        return await this.inner.complete(req);
+      } catch (e) {
+        if (e instanceof ReplayMissError || i >= attempts) throw e;
+        const cap = Math.min(this.o.maxDelayMs ?? 10_000, (this.o.baseDelayMs ?? 1_000) * 2 ** (i - 1));
+        const delay = Math.round(random() * cap);
+        if (Date.now() + delay >= deadline) throw e;
+        this.retries++;
+        await sleep(delay);
+      }
+    }
+  }
+}
+
 export type BackendName = "replay" | "claude-cli" | "anthropic" | "auto";
 
 /**
@@ -86,5 +128,6 @@ export function createClient(backend: BackendName, opts: { cacheDir?: string; ca
   } else if (backend === "claude-cli" || backend === "auto") {
     live = new ClaudeCliClient();
   }
+  if (live) live = new RetryingClient(live);
   return new CachedClient(live, cache, { concurrency: Math.min(opts.concurrency ?? 4, 4), ...(opts.callLog ? { callLog: opts.callLog } : {}) });
 }

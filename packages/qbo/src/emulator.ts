@@ -108,6 +108,7 @@ export class QboEmulator {
   private counters: Record<string, number> = {};
   private rand: () => number;
   private inflight = new Map<string, Promise<void>>();
+  private unorderedQueries = 0;
   private readonly hung = new Set<http.ServerResponse>();
   readonly faultLog: { op: FaultOp; effect: FaultEffect; at: number }[] = [];
   readonly vendors: Map<string, { id: string; name: string; currency: string }>;
@@ -178,11 +179,16 @@ export class QboEmulator {
   }
 
   /** Drift injection for reconciliation tests: what a person might do in the QBO UI. */
-  drift(kind: "delete" | "change_amount", billId: string): void {
+  drift(kind: "delete" | "change_amount" | "change_account", billId: string): void {
     const b = this.state.bills[billId];
     if (!b) throw new Error(`no bill ${billId}`);
     if (kind === "delete") b._deleted = true;
-    else {
+    else if (kind === "change_account") {
+      // Reclassified to another expense account; the total is unchanged.
+      const d = b.Line[0]!.AccountBasedExpenseLineDetail!;
+      d.AccountRef = { value: d.AccountRef.value === "99" ? "98" : "99" };
+      b.SyncToken = String(Number(b.SyncToken) + 1);
+    } else {
       const first = b.Line[0]!;
       first.Amount = round2(first.Amount + 10);
       b.TotalAmt = round2(b.Line.reduce((s, l) => s + l.Amount, 0));
@@ -373,12 +379,14 @@ export class QboEmulator {
       const hits = visible.filter((b) => b.DocNumber === doc).map(strip);
       return this.send(res, 200, { QueryResponse: hits.length ? { Bill: hits, startPosition: 1, maxResults: hits.length } : {}, time: new Date().toISOString() });
     }
-    m = q.match(/^select \* from Bill(?: where Id = '(\d+)')?(?: STARTPOSITION (\d+))?(?: MAXRESULTS (\d+))?$/i);
+    m = q.match(/^select \* from Bill(?: where Id = '(\d+)')?( ORDERBY Id)?(?: STARTPOSITION (\d+))?(?: MAXRESULTS (\d+))?$/i);
     if (m) {
-      let rows = visible.sort((a, b) => Number(a.Id) - Number(b.Id));
+      // QBO does not specify an order without ORDERBY; the emulator makes that visible by returning a different
+      // permutation per query, so offset paging that forgets ORDERBY skips and repeats rows here as it can live.
+      let rows = m[2] ? visible.sort((a, b) => Number(a.Id) - Number(b.Id)) : shuffled(visible, ++this.unorderedQueries);
       if (m[1]) rows = rows.filter((b) => b.Id === m![1]);
-      const start = Number(m[2] ?? "1");
-      const max = Math.min(Number(m[3] ?? "100"), 1000);
+      const start = Number(m[3] ?? "1");
+      const max = Math.min(Number(m[4] ?? "100"), 1000);
       const page = rows.slice(start - 1, start - 1 + max).map(strip);
       return this.send(res, 200, { QueryResponse: page.length ? { Bill: page, startPosition: start, maxResults: page.length } : {}, time: new Date().toISOString() });
     }
@@ -521,4 +529,16 @@ function readBody(req: http.IncomingMessage): Promise<string> {
     req.on("end", () => resolve(s));
     req.on("error", reject);
   });
+}
+
+/** Deterministic per-query permutation (Fisher-Yates over a small LCG). */
+function shuffled<T>(xs: T[], seed: number): T[] {
+  const out = [...xs];
+  let x = (seed * 2654435761) >>> 0;
+  for (let i = out.length - 1; i > 0; i--) {
+    x = (Math.imul(x, 1664525) + 1013904223) >>> 0;
+    const j = x % (i + 1);
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
 }
