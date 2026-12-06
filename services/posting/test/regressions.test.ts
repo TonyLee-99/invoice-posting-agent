@@ -1,4 +1,4 @@
-// Regression tests for bugs found in the 2026-12 review, named after the bug. Each failed before its fix.
+// Regression tests, each named after the bug. Each failed before its fix.
 import { afterEach, describe, expect, it } from "vitest";
 import type { InvoiceFields } from "@ipa/domain";
 import type { Harness } from "../src/index.ts";

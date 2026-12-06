@@ -1,5 +1,5 @@
-// API authentication, roles, four-eyes and request validation. Regression tests for the 2026-12 review:
-// "no auth, actor taken from the request body, CORS *".
+// API authentication, roles, four-eyes and request validation. Regression tests for: no auth, actor taken from the
+// request body, CORS *.
 import { afterEach, describe, expect, it } from "vitest";
 import type { Harness } from "../src/index.ts";
 import { CONFIDENT, DEMO_KEYS, buildApi, createHarness, demoKeys, drain, loadApiEnv, parseApiKeys, seedApproved, simInvoice } from "../src/index.ts";
