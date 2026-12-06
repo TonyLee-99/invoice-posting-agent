@@ -11,3 +11,5 @@ export * from "./chaos.ts";
 export * from "./pipeline.ts";
 export * from "./api.ts";
 export * from "./config.ts";
+export * from "./auth.ts";
+export * from "./drafts.ts";

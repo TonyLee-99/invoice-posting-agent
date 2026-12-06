@@ -1,5 +1,5 @@
 import type { ScalarField } from "@ipa/domain";
-import { CRITICAL_FIELDS } from "@ipa/domain";
+import { CRITICAL_FIELDS, fromMinor } from "@ipa/domain";
 import type { Discrepancy, MatchResult } from "./match.ts";
 
 export type Decision = "AUTO_APPROVE" | "NEEDS_REVIEW" | "REJECT";
@@ -8,8 +8,12 @@ export interface RoutingPolicy {
   version: string;
   /** Routing confidence (heuristic, packages/extract/src/fields.ts) every critical field must reach for auto-approval. */
   minFieldConfidence: number;
-  /** Auto-approval cap in minor units of the invoice currency (larger invoices always get a human). */
+  /**
+   * Auto-approval cap in minor units of `capCurrency` (default USD). Invoices in another currency are converted with
+   * the reference rate table; without a rate they are not auto-approved. Larger invoices always get a human.
+   */
   autoApproveCapMinor: number;
+  capCurrency?: string;
   /** Kill switch / shadow mode: when false nothing is auto-approved (ROLLOUT phase 0). */
   autoApproveEnabled: boolean;
 }
@@ -28,6 +32,10 @@ export interface RouteInput {
   confidence: Partial<Record<ScalarField, number>> | null;
   /** Human-edited invoices were checked by a person; confidence gating does not apply to them. */
   humanVerified?: boolean;
+  /** Invoice currency. When given, the cap is applied in the policy's cap currency. */
+  currency?: string | null;
+  /** Reference rates, key "USD/NAD" = NAD per 1 USD (same table as the matcher's FX check). */
+  fxRates?: Record<string, number>;
 }
 
 export interface RouteResult {
@@ -55,8 +63,22 @@ export function route(input: RouteInput, policy: RoutingPolicy = DEFAULT_ROUTING
       }
     }
   }
-  if (input.totalMinor !== null && Math.abs(input.totalMinor) > policy.autoApproveCapMinor) {
-    reasons.push({ code: "amount_over_cap", severity: "review", message: `Total ${input.totalMinor / 100} is above the auto-approval cap ${policy.autoApproveCapMinor / 100}.`, facts: { total: input.totalMinor / 100, cap: policy.autoApproveCapMinor / 100 } });
+  if (input.totalMinor !== null) {
+    const capCcy = policy.capCurrency ?? "USD";
+    const capMajor = fromMinor(policy.autoApproveCapMinor, capCcy);
+    if (input.currency === undefined || input.currency === null || input.currency === capCcy) {
+      if (Math.abs(input.totalMinor) > policy.autoApproveCapMinor) {
+        reasons.push({ code: "amount_over_cap", severity: "review", message: `Total ${fromMinor(input.totalMinor, capCcy)} is above the auto-approval cap ${capMajor}.`, facts: { total: fromMinor(input.totalMinor, capCcy), cap: capMajor } });
+      }
+    } else {
+      const rate = input.fxRates?.[`${capCcy}/${input.currency}`];
+      const totalMajor = fromMinor(Math.abs(input.totalMinor), input.currency);
+      if (!rate) {
+        reasons.push({ code: "amount_over_cap", severity: "review", message: `The cap is in ${capCcy} and there is no reference rate for ${input.currency}, so the total ${totalMajor} ${input.currency} cannot be checked against it.`, facts: { total: totalMajor, currency: input.currency, cap: capMajor, capCurrency: capCcy } });
+      } else if (totalMajor / rate > capMajor) {
+        reasons.push({ code: "amount_over_cap", severity: "review", message: `Total ${totalMajor} ${input.currency} (about ${Math.round(totalMajor / rate)} ${capCcy}) is above the auto-approval cap ${capMajor} ${capCcy}.`, facts: { total: totalMajor, currency: input.currency, totalInCapCurrency: Math.round(totalMajor / rate), cap: capMajor, capCurrency: capCcy } });
+      }
+    }
   }
   const needsReview = reasons.some((r) => r.severity === "review") || !policy.autoApproveEnabled;
   return { decision: needsReview ? "NEEDS_REVIEW" : "AUTO_APPROVE", reasons, policyVersion: policy.version };

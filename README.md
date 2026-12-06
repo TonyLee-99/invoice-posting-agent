@@ -13,7 +13,7 @@ killed mid-post.**
 
 | business problem | what I built | measured results |
 |---|---|---|
-| AP teams key invoices into QuickBooks by hand; the costly failures are on the **write**: a Bill entered twice is paid twice, a lost one becomes a late fee. | Upload → parse/OCR → LLM extraction (zod-validated, per-field confidence) → **deterministic** 3-way match → routing → review UI with approvals bound to a content hash → transactional outbox → worker posts with a stable `requestid` after querying first → nightly reconciliation → recovery queue. | Chaos (emulator, 300 seeds, injected faults): **0** lost, **0** duplicates in the 257 non-residual seeds, **1** in the 43 residual-risk seeds; all defenses off: **85 of 100** seeds produce duplicates. Extraction F1 **0.941** (95% CI 0.889–0.981) vs **0.765** regex baseline on 40 synthetic public benchmark invoices. Auto-approval **8/8** correct (n=8, Wilson 95% CI 0.68–1.00). **$0.0012** LLM cost per invoice. |
+| AP teams key invoices into QuickBooks by hand; the costly failures are on the **write**: a Bill entered twice is paid twice, a lost one becomes a late fee. | Upload → parse/OCR → LLM extraction (zod-validated, per-field confidence) → **deterministic** 3-way match → routing → review UI with approvals bound to a content hash → transactional outbox → worker posts with a stable `requestid` after querying first → nightly reconciliation → recovery queue. | Chaos (emulator, 300 seeds, injected faults): **0** lost, **0** duplicates in the 257 non-residual seeds, **2** in the 43 residual-risk seeds (one seed); all defenses off: **88 of 100** seeds produce duplicates. Extraction F1 **0.941** (95% CI 0.889–0.981) vs **0.765** regex baseline on 40 synthetic public benchmark invoices. Auto-approval **8/8** correct (n=8, Wilson 95% CI 0.68–1.00). **$0.0012** LLM cost per invoice. |
 
 ### What ran live (QuickBooks Online sandbox, 2026-11-11)
 | run | result | source |
@@ -83,13 +83,13 @@ Without credentials each target prints `SKIP` and exits 0; the same scripts are 
 
 | measure | result | baseline / control | source |
 |---|---|---|---|
-| Chaos, 300 seeds on the emulator: 4,180 invoices, 917 worker crashes, 75 emulator restarts, stalls, edits, and 2,799 injected remote events — **1,615 failures** (697 5xx before commit, 683 committed-then-response-lost: 5xx after commit / connection reset / hang, 34 hangs without commit, 139 throttling, 62 token expiries) plus **1,184 latency-only** | duplicates: **0** in 257 non-residual seeds, **1** in 43 residual-risk seeds (detected by reconciliation, voided by the runbook); lost: **0**; ledger≠local after reconciliation: **0** | all defenses off: 353 duplicates, 85/100 seeds | `results/chaos.json` |
+| Chaos, 300 seeds on the emulator: 4,180 invoices, 1097 worker crashes, 75 emulator restarts, stalls, edits, and 3,039 injected remote events — **1,773 failures** (797 5xx before commit, 733 committed-then-response-lost: 5xx after commit / connection reset / hang, 42 hangs without commit, 135 throttling, 66 token expiries) plus **1,266 latency-only** | duplicates: **0** in 257 non-residual seeds, **2** in 43 residual-risk seeds, both in seed 100 (detected by reconciliation, voided by the runbook); lost: **0**; ledger≠local after reconciliation: **0** | all defenses off: 387 duplicates, 88/100 seeds | `results/chaos.json` |
 | Deterministic fault scenarios A1–A18 incl. real SIGKILL of a worker process | all pass | requestid or query-first ablated alone → duplicate; fencing and lease guard are redundant layers (duplicate only with both off) | `services/posting/test/*.test.ts` |
 | Field extraction micro F1 (40 docs, test split) | **0.941** (0.889–0.981) | regex baseline **0.765** (0.712–0.809) | `results/extraction.json` |
 | IPP benchmark's own scorer, key fields | **184 / 208** (88.5%) | — | `results/ipp_official_scores.json` |
 | Matcher self-consistency check (label fields vs **Simulated** POs/receipts/vendors generated from the same labels — not independent evidence) | **1.000** (40/40) on the eval set; **0.997** (296/297) on all labelled docs; 16/16 added FX cases | 0.975 (39/40) before the dual-currency rule | `results/matching.json` |
 | Auto-approval at threshold 0.9 | **20%** auto-approved; **8/8** correct (n=8, Wilson 95% CI 0.68–1.00) | — | `results/routing.json` |
-| Drafted vendor emails with only grounded numbers | **10 / 10** (first run 4/10, fixed: INC-6) | — | `results/drafts.json` |
+| Drafted vendor emails with only grounded numbers | **9 / 9** (1 not re-run; first run 4/10, fixed: INC-6); ungrounded drafts are withheld at runtime | — | `results/drafts.json` |
 | End to end on extracted fields (threshold 0.9) | **23/40** match the expected outcome; clean invoices auto-approved **8/24** (16 held for a person) | — | `results/routing.json` |
 | LLM cost / latency per invoice | **$0.0012**, p50 9.3 s (mostly `claude -p` process start) | — | `results/cost.json` |
 
@@ -112,7 +112,7 @@ Emulator differences and every QBO assumption with its source: `docs/QBO_SEMANTI
   does what the policy says, not that the policy is right for a real AP team.
 - Auto-approval precision rests on 8 approvals (Wilson lower bound 0.68); it is not evidence of 98% precision.
 - One residual duplicate path is not prevented, only detected: requestid memory lost **and** the first write invisible
-  to the query. It happened once in 43 residual-eligible chaos seeds (seed 30) and reconciliation caught it.
+  to the query. It happened in 1 of 43 residual-eligible chaos seeds (seed 100, 2 duplicate Bills) and reconciliation caught both.
 - Chaos and fault numbers come from the emulator; the live sandbox runs are one contract check and one 10-invoice demo.
 - Requestid retention is unpublished by Intuit and not measured; concurrency semantics were observed live (425).
 - Confidence is a heuristic score (monotone with accuracy in the table), not a fitted calibrator.

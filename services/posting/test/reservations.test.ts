@@ -9,7 +9,7 @@ afterEach(async () => {
 });
 
 const partial = (n: number, qty: number): InvoiceFields => ({
-  vendorName: SIM_VENDOR.name, vendorTaxId: null, invoiceNumber: `PART-${n}`, poNumber: "PO-G-1", invoiceDate: "2026-11-02", dueDate: null,
+  vendorName: SIM_VENDOR.name, vendorTaxId: null, invoiceNumber: `PART-${n}`, poNumber: "PO-G-1", invoiceDate: `2026-11-${String(4 * n).padStart(2, "0")}`, dueDate: null,
   currency: "USD", documentType: "invoice", subtotalMinor: qty * 1000, taxMinor: 0, freightMinor: null, totalMinor: qty * 1000,
   lines: [{ description: "Steel bracket 40mm", quantity: qty, unitPrice: 10, amountMinor: qty * 1000 }],
 });

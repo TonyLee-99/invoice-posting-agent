@@ -1,7 +1,7 @@
 # Rollout plan
 
 ## Phase 0 — shadow (2 weeks)
-`autoApproveEnabled=false` (routing kill switch). Everything goes to review; the system still extracts, matches and
+`auto_approve_enabled=false` (routing kill switch). Everything goes to review; the system still extracts, matches and
 records what it *would* have decided. Compare its decisions with the clerks' on every invoice.
 Exit: auto-approve precision on shadow traffic >= 98% with >= 200 would-be auto-approvals; zero duplicate or lost
 postings; reconciliation clean for 10 consecutive nights.
@@ -16,8 +16,10 @@ Raise cap to $5,000, threshold to the value chosen on shadow data (not on the ev
 needs a week of guardrails green and controller sign-off recorded in the change log.
 
 ## Kill switch
-`RoutingPolicy.autoApproveEnabled=false` stops auto-approval immediately; posting of human-approved invoices continues.
-Stopping workers stops all posting; nothing is lost (outbox rows wait).
+Two switches in the `settings` table, read on every decision (no restart), changed by a controller through
+`POST /api/settings/:key` and audited as `setting_changed`:
+- `auto_approve_enabled=false` stops auto-approval immediately; posting of human-approved invoices continues.
+- `posting_paused=true` makes workers claim nothing; nothing is lost (outbox rows wait) and posting resumes when unpaused.
 
 ## Handover checklist
 - [ ] Intuit app credentials stored in the secret manager; refresh-token rotation alert configured

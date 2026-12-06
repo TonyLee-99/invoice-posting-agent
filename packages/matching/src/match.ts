@@ -24,7 +24,15 @@ export type DiscrepancyCode =
   | "amount_over_cap"
   | "fx_rate_missing"
   | "fx_rate_unverified"
-  | "fx_rate_mismatch";
+  | "fx_rate_mismatch"
+  | "amount_over_po"
+  | "lines_missing"
+  | "vendor_fuzzy"
+  | "vendor_ambiguous"
+  | "po_reference_unknown"
+  | "po_ambiguous"
+  | "possible_duplicate"
+  | "extraction_failed";
 
 export interface Discrepancy {
   code: DiscrepancyCode;
@@ -80,6 +88,10 @@ export interface MatchInput {
   receipts: GoodsReceipt[];
   /** Quantities on PO lines already reserved by other approved invoices: key `${po}:${line}`. */
   reservedByOthers?: Record<string, number>;
+  /** Amounts (minor units, PO currency) already billed against PO lines by other approved invoices: key `${po}:${line}`. */
+  reservedAmountByOthers?: Record<string, number>;
+  /** Other live invoices from the same vendor with the same total and a nearby date but a different number. */
+  possibleDuplicates?: { invoiceId: number; invoiceNumber: string | null }[];
   /** True when another live invoice from the same vendor has the same normalized number. */
   isDuplicate?: boolean;
   /** Reference FX rates, key "USD/NAD" = NAD per 1 USD. Without one, a dual-currency invoice goes to a person. */
@@ -95,16 +107,31 @@ export interface MatchResult {
   policyVersion: string;
 }
 
-export function resolveVendor(fields: InvoiceFields, vendors: Vendor[]): Vendor | null {
+export interface VendorResolution {
+  vendor: Vendor | null;
+  via: "tax_id" | "exact" | "fuzzy" | null;
+  /** Fuzzy candidates when more than one vendor matched (then `vendor` is null). */
+  ambiguous: string[];
+}
+
+/** Tax id, then exact normalized name/alias, then a unique fuzzy name match. Never "first in the list" among several. */
+export function resolveVendorDetailed(fields: InvoiceFields, vendors: Vendor[]): VendorResolution {
   if (fields.vendorTaxId) {
     const norm = fields.vendorTaxId.replace(/[^0-9a-z]/gi, "").toLowerCase();
-    const byTax = vendors.find((v) => v.taxId && v.taxId.replace(/[^0-9a-z]/gi, "").toLowerCase() === norm);
-    if (byTax) return byTax;
+    const byTax = vendors.filter((v) => v.taxId && v.taxId.replace(/[^0-9a-z]/gi, "").toLowerCase() === norm);
+    if (byTax.length === 1) return { vendor: byTax[0]!, via: "tax_id", ambiguous: [] };
   }
-  if (!fields.vendorName) return null;
-  const exact = vendors.find((v) => [v.name, ...v.aliases].some((n) => normalizeVendorName(n) === normalizeVendorName(fields.vendorName)));
-  if (exact) return exact;
-  return vendors.find((v) => [v.name, ...v.aliases].some((n) => vendorNamesMatch(n, fields.vendorName))) ?? null;
+  if (!fields.vendorName) return { vendor: null, via: null, ambiguous: [] };
+  const exact = vendors.filter((v) => [v.name, ...v.aliases].some((n) => normalizeVendorName(n) === normalizeVendorName(fields.vendorName)));
+  if (exact.length === 1) return { vendor: exact[0]!, via: "exact", ambiguous: [] };
+  if (exact.length > 1) return { vendor: null, via: null, ambiguous: exact.map((v) => v.vendorId) };
+  const fuzzy = vendors.filter((v) => [v.name, ...v.aliases].some((n) => vendorNamesMatch(n, fields.vendorName)));
+  if (fuzzy.length === 1) return { vendor: fuzzy[0]!, via: "fuzzy", ambiguous: [] };
+  return { vendor: null, via: null, ambiguous: fuzzy.map((v) => v.vendorId) };
+}
+
+export function resolveVendor(fields: InvoiceFields, vendors: Vendor[]): Vendor | null {
+  return resolveVendorDetailed(fields, vendors).vendor;
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -138,23 +165,37 @@ function pairLines(fields: InvoiceFields, po: PurchaseOrder, policy: MatchPolicy
   return out;
 }
 
+/** Two PO candidates closer than this in score are a tie a person resolves. */
+const PO_AMBIGUITY_MARGIN = 0.1;
+
+interface PoChoice {
+  po: PurchaseOrder | null;
+  /** A PO number was printed but no such PO exists (a fallback candidate may still be chosen, for a person to confirm). */
+  printedUnknown: boolean;
+  /** Runner-up candidate within the ambiguity margin. */
+  runnerUp: string | null;
+}
+
 /** Choose the PO: the printed PO number if present, else the vendor's open PO whose lines pair best. */
-function selectPo(fields: InvoiceFields, vendor: Vendor | null, pos: PurchaseOrder[], policy: MatchPolicy): PurchaseOrder | null {
+function selectPo(fields: InvoiceFields, vendor: Vendor | null, pos: PurchaseOrder[], policy: MatchPolicy): PoChoice {
+  let printedUnknown = false;
   if (fields.poNumber) {
     const byNumber = pos.find((p) => p.poNumber.toLowerCase() === fields.poNumber!.toLowerCase());
-    if (byNumber) return byNumber;
+    if (byNumber) return { po: byNumber, printedUnknown: false, runnerUp: null };
+    printedUnknown = true;
   }
-  if (!vendor) return null;
+  if (!vendor) return { po: null, printedUnknown, runnerUp: null };
   const candidates = pos.filter((p) => p.vendorId === vendor.vendorId);
-  let best: { po: PurchaseOrder; score: number } | null = null;
-  for (const po of candidates) {
+  const scored = candidates.map((po) => {
     const pairs = pairLines(fields, po, policy);
     const matched = pairs.filter((p) => p.poLineNo !== null);
     const amountFit = matched.length ? sum(matched.map((p) => (p.expectedAmountMinor ? 1 - Math.min(1, Math.abs(p.invoiceAmountMinor - p.expectedAmountMinor) / Math.abs(p.expectedAmountMinor)) : 0))) : 0;
-    const score = sum(matched.map((m) => m.similarity)) + amountFit - 0.5 * Math.abs(po.lines.length - fields.lines.length);
-    if (!best || score > best.score) best = { po, score };
-  }
-  return best && best.score > 0 ? best.po : null;
+    return { po, score: sum(matched.map((m) => m.similarity)) + amountFit - 0.5 * Math.abs(po.lines.length - fields.lines.length) };
+  }).sort((a, b) => b.score - a.score);
+  const best = scored[0];
+  if (!best || best.score <= 0) return { po: null, printedUnknown, runnerUp: null };
+  const second = scored[1];
+  return { po: best.po, printedUnknown, runnerUp: second && second.score > 0 && best.score - second.score < PO_AMBIGUITY_MARGIN ? second.po.poNumber : null };
 }
 
 /**
@@ -199,6 +240,9 @@ export function threeWayMatch(input: MatchInput, policy: MatchPolicy = DEFAULT_M
   if (fields.documentType !== "invoice") {
     d.push({ code: "unsupported_document", severity: "block", message: `Document type "${fields.documentType}" is not posted as a Bill (vendor credits and statements are handled manually).`, facts: { documentType: fields.documentType } });
   }
+  for (const p of input.possibleDuplicates ?? []) {
+    d.push({ code: "possible_duplicate", severity: "review", message: `Invoice ${p.invoiceId} from this vendor (number ${p.invoiceNumber ?? "none"}) has the same total and a date within a week; this may be the same invoice received twice.`, facts: { otherInvoiceId: p.invoiceId, otherInvoiceNumber: p.invoiceNumber } });
+  }
   if (input.isDuplicate) {
     d.push({ code: "duplicate_invoice", severity: "block", message: `Invoice ${fields.invoiceNumber} from this vendor was already received.`, facts: { invoiceNumber: fields.invoiceNumber } });
   }
@@ -223,12 +267,26 @@ export function threeWayMatch(input: MatchInput, policy: MatchPolicy = DEFAULT_M
     }
   }
 
-  const vendor = resolveVendor(original, input.vendors);
-  if (!vendor) d.push({ code: "vendor_unknown", severity: "review", message: `Vendor "${fields.vendorName ?? ""}" is not in the vendor master.`, facts: { vendorName: fields.vendorName } });
+  const vr = resolveVendorDetailed(original, input.vendors);
+  const vendor = vr.vendor;
+  if (vr.ambiguous.length) {
+    d.push({ code: "vendor_ambiguous", severity: "review", message: `Vendor "${fields.vendorName ?? ""}" matches ${vr.ambiguous.length} vendors in the vendor master.`, facts: { vendorName: fields.vendorName, candidates: vr.ambiguous.join(",") } });
+  } else if (!vendor) {
+    d.push({ code: "vendor_unknown", severity: "review", message: `Vendor "${fields.vendorName ?? ""}" is not in the vendor master.`, facts: { vendorName: fields.vendorName } });
+  } else if (vr.via === "fuzzy") {
+    d.push({ code: "vendor_fuzzy", severity: "review", message: `Vendor "${fields.vendorName ?? ""}" was matched to "${vendor.name}" by a similar name, not by tax id or an exact name; confirm it (and add an alias).`, facts: { vendorName: fields.vendorName, matchedVendor: vendor.name } });
+  }
 
-  const po = selectPo(original, vendor, input.purchaseOrders, policy);
+  const choice = selectPo(original, vendor, input.purchaseOrders, policy);
+  const po = choice.po;
+  if (choice.printedUnknown) {
+    d.push({ code: "po_reference_unknown", severity: "review", message: `The invoice cites PO ${fields.poNumber}, which does not exist${po ? `; the closest open PO is ${po.poNumber}` : ""}.`, facts: { printedPo: fields.poNumber, candidatePo: po?.poNumber ?? null } });
+  }
+  if (choice.runnerUp && po) {
+    d.push({ code: "po_ambiguous", severity: "review", message: `POs ${po.poNumber} and ${choice.runnerUp} fit this invoice almost equally well.`, facts: { bestPo: po.poNumber, runnerUpPo: choice.runnerUp } });
+  }
   if (!po) {
-    d.push({ code: "po_not_found", severity: "review", message: fields.poNumber ? `PO ${fields.poNumber} was not found.` : "No open purchase order matches this invoice.", facts: { poNumber: fields.poNumber } });
+    if (!choice.printedUnknown) d.push({ code: "po_not_found", severity: "review", message: "No open purchase order matches this invoice.", facts: { poNumber: fields.poNumber } });
     return { vendorId: vendor?.vendorId ?? null, poNumber: null, matchType: "none", discrepancies: d, lineMatches: [], policyVersion: policy.version };
   }
   if (po.status !== "open") d.push({ code: "po_closed", severity: "review", message: `PO ${po.poNumber} is closed.`, facts: { poNumber: po.poNumber } });
@@ -248,6 +306,20 @@ export function threeWayMatch(input: MatchInput, policy: MatchPolicy = DEFAULT_M
     for (const l of gr.lines) received.set(l.poLineNo, (received.get(l.poLineNo) ?? 0) + l.quantityReceived);
   }
   const reserved = input.reservedByOthers ?? {};
+  const reservedAmt = input.reservedAmountByOthers ?? {};
+  const poValueMinor = sum(po.lines.map((pl) => toMinor(pl.unitPrice * pl.quantity, po.currency)));
+  const billedByOthersMinor = sum(po.lines.map((pl) => reservedAmt[`${po.poNumber}:${pl.lineNo}`] ?? 0));
+  const headerTol = Math.max(Math.round(Math.abs(poValueMinor) * policy.priceTolerancePct), policy.priceToleranceAbsMinor);
+  if (!poFields.lines.length) {
+    // Without line detail there is nothing to pair with PO lines or receipts: a person matches it.
+    d.push({ code: "lines_missing", severity: "review", message: `No line items were read from the invoice, so it cannot be matched line by line against PO ${po.poNumber}.`, facts: { poNumber: po.poNumber } });
+  }
+  // Header check, independent of line pairing: the invoice cannot bill more than the PO value not yet billed.
+  const billedNow = poFields.lines.length ? sum(poFields.lines.map((l) => l.amountMinor)) : inPo ? (fields.subtotalMinor ?? fields.totalMinor) : null;
+  // With lines and nothing billed before, the per-line price checks below already bound the amount.
+  if (billedNow !== null && (!poFields.lines.length || billedByOthersMinor > 0) && billedNow > poValueMinor - billedByOthersMinor + headerTol) {
+    d.push({ code: "amount_over_po", severity: "review", message: `This invoice bills ${billedNow / 100} against PO ${po.poNumber}, which has ${(poValueMinor - billedByOthersMinor) / 100} of its ${poValueMinor / 100} not yet billed.`, facts: { billed: billedNow / 100, poValue: poValueMinor / 100, billedByOthers: billedByOthersMinor / 100, remaining: (poValueMinor - billedByOthersMinor) / 100, overBy: (billedNow - (poValueMinor - billedByOthersMinor)) / 100 } });
+  }
   for (const lm of lines) {
     const line = poFields.lines[lm.invoiceLine]!;
     if (lm.poLineNo === null) {
@@ -267,6 +339,14 @@ export function threeWayMatch(input: MatchInput, policy: MatchPolicy = DEFAULT_M
     }
     const qty = lm.quantity ?? pl.quantity;
     const other = reserved[`${po.poNumber}:${pl.lineNo}`] ?? 0;
+    const otherAmt = reservedAmt[`${po.poNumber}:${pl.lineNo}`] ?? 0;
+    if (po.kind === "services" && otherAmt > 0 && line.amountMinor > expected - otherAmt + tol) {
+      // Services lines commit an amount: what others already billed is no longer available.
+      d.push({ code: "amount_over_po", severity: "review", message: `Line "${line.description}" bills ${line.amountMinor / 100}; PO line ${pl.lineNo} has ${(expected - otherAmt) / 100} of ${expected / 100} left after other approved invoices.`, facts: { billed: line.amountMinor / 100, poLineAmount: expected / 100, billedByOthers: otherAmt / 100, remaining: (expected - otherAmt) / 100, overBy: (line.amountMinor - (expected - otherAmt)) / 100, poLine: pl.lineNo }, lineIndex: lm.invoiceLine });
+    }
+    const receiptIssue = () => d.some((x) => x.lineIndex === lm.invoiceLine && (x.code === "qty_over_received" || x.code === "receipt_missing"));
+    const overOrdered = () => po.kind === "goods" && qty + other > pl.quantity + 1e-9 && !receiptIssue();
+    const pushOverOrdered = () => d.push({ code: "qty_over_ordered", severity: "review", message: `Billed quantity ${qty} plus ${other} billed on other invoices exceeds the ordered quantity ${pl.quantity} for PO line ${pl.lineNo}.`, facts: { billedQty: qty, orderedQty: pl.quantity, reservedByOthers: other, overBy: qty + other - pl.quantity, poLine: pl.lineNo }, lineIndex: lm.invoiceLine });
     if (po.kind === "goods") {
       const rec = received.get(pl.lineNo) ?? 0;
       if (rec === 0) {
@@ -274,6 +354,8 @@ export function threeWayMatch(input: MatchInput, policy: MatchPolicy = DEFAULT_M
       } else if (qty > rec - other + 1e-9) {
         d.push({ code: "qty_over_received", severity: "review", message: `Billed quantity ${qty} exceeds received quantity ${rec - other} for PO line ${pl.lineNo}.`, facts: { billedQty: qty, receivedQty: rec, available: rec - other, overBy: qty - (rec - other), reservedByOthers: other, poLine: pl.lineNo }, lineIndex: lm.invoiceLine });
       }
+      // Over-delivery: receipts can exceed the order, the bill cannot.
+      if (overOrdered()) pushOverOrdered();
     }
   }
 

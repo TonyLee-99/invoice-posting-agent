@@ -1,10 +1,21 @@
 // Money is stored as integer minor units (cents) so ledger comparisons are exact.
 // Floats are only used for quantities and unit prices, which are compared with tolerances.
 
-const ZERO_DECIMAL = new Set(["JPY", "KRW", "VND", "CLP", "ISK", "UGX"]);
+const MINOR_UNITS = new Map<string, number>();
 
+/** ISO 4217 minor units (USD 2, JPY 0, KWD 3) from the runtime's currency data; 2 for codes it does not know. */
 export function minorUnits(currency: string): number {
-  return ZERO_DECIMAL.has(currency.toUpperCase()) ? 0 : 2;
+  const c = currency.toUpperCase();
+  let d = MINOR_UNITS.get(c);
+  if (d === undefined) {
+    try {
+      d = new Intl.NumberFormat("en", { style: "currency", currency: c }).resolvedOptions().maximumFractionDigits ?? 2;
+    } catch {
+      d = 2;
+    }
+    MINOR_UNITS.set(c, d);
+  }
+  return d;
 }
 
 /** Convert a major-unit number (e.g. 12.34) to integer minor units, rounding half away from zero. */

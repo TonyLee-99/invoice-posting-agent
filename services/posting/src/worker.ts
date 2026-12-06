@@ -77,7 +77,8 @@ export class OutboxWorker {
       // Lease >= 3x request timeout so a request normally finishes (or times out) long before the lease expires.
       leaseMs: opts.leaseMs ?? requestTimeoutMs * 4,
       requestTimeoutMs,
-      batchSize: opts.batchSize ?? 5,
+      // One job per claim: a batch would hold later jobs' leases while earlier ones run, eroding their lease time.
+      batchSize: opts.batchSize ?? 1,
       maxUncertainAttempts: opts.maxUncertainAttempts ?? 8,
       backoffBaseMs: opts.backoffBaseMs ?? 500,
       backoffMaxMs: opts.backoffMaxMs ?? 60_000,
@@ -99,10 +100,11 @@ export class OutboxWorker {
   async claim(): Promise<Job[]> {
     const r = await this.db.query<Job>(
       `update outbox set status = 'in_flight', lease_owner = $1, lease_until = now() + ($2 || ' milliseconds')::interval,
-              claim_gen = claim_gen + 1, attempts = attempts + 1, updated_at = now()
+              claim_gen = claim_gen + 1, updated_at = now()
        where id in (
          select id from outbox
-         where (status = 'pending' and available_at <= now()) or (status = 'in_flight' and lease_until < now())
+         where ((status = 'pending' and available_at <= now()) or (status = 'in_flight' and lease_until < now()))
+           and not exists (select 1 from settings where key = 'posting_paused' and value = 'true'::jsonb)
          order by available_at, id
          limit $3
          for update skip locked)
@@ -156,6 +158,8 @@ export class OutboxWorker {
         return { stop: "released" as const };
       }
       const n = (await tx.query("select count(*)::int as n from post_attempts where outbox_id = $1", [job.id])).rows[0].n as number;
+      // An attempt is counted when an intent is recorded, not at claim: a claim released for a short lease costs nothing.
+      job.attempts = (await tx.query("update outbox set attempts = attempts + 1 where id = $1 returning attempts", [job.id])).rows[0].attempts as number;
       const requestId = this.o.defenses.stableRequestId ? job.request_id : randomUUID();
       const att = await tx.query<{ id: number }>("insert into post_attempts (outbox_id, attempt_no, claim_gen, worker, request_id) values ($1,$2,$3,$4,$5) returning id", [job.id, n + 1, job.claim_gen, this.id, requestId]);
       if (inv.status === "APPROVED" || inv.status === "AUTO_APPROVED") await setStatus(tx, job.invoice_id, "POSTING", this.id, "posting_intent", { jobId: job.id, requestId });
@@ -173,7 +177,7 @@ export class OutboxWorker {
       } catch (e) {
         if (e instanceof QboAuthError) {
           // Systemic auth failure: pause, keep the job pending, do not spend its uncertainty budget.
-          this.authCircuitOpenUntil = Date.now() + this.o.backoffMaxMs;
+          await this.openAuthCircuit(e.message);
           return this.retryLater(job, attemptId, "auth_failed", 401, e.message, this.o.backoffMaxMs);
         }
         if (!(e instanceof QboUnavailableError)) throw e;
@@ -218,7 +222,7 @@ export class OutboxWorker {
         return this.retryLater(job, attemptId, "throttled", 429, "throttled", result.retryAfterMs);
       case "auth_failed":
         // Systemic: pause this worker and keep the job pending. It is not this invoice's fault.
-        this.authCircuitOpenUntil = Date.now() + this.o.backoffMaxMs;
+        await this.openAuthCircuit(result.detail);
         return this.retryLater(job, attemptId, "auth_failed", 401, result.detail, this.o.backoffMaxMs);
       case "rejected":
         return this.toRecovery(job, attemptId, "remote_rejected", "rejected", { httpStatus: result.httpStatus, fault: result.fault }, result.httpStatus);
@@ -249,7 +253,11 @@ export class OutboxWorker {
   }
 
   private async uncertain(job: Job, attemptId: number, outcome: "unknown" | "query_failed", httpStatus: number | null, error: string): Promise<JobOutcome> {
-    const uncertainSoFar = (await this.db.query("select count(*)::int as n from post_attempts where outbox_id = $1 and outcome in ('unknown', 'query_failed')", [job.id])).rows[0].n as number;
+    // Only attempts after the last manual retry count (budget_from_attempt), so a person's retry gets a full budget.
+    const uncertainSoFar = (await this.db.query(
+      "select count(*)::int as n from post_attempts a join outbox o on o.id = a.outbox_id where a.outbox_id = $1 and a.id > o.budget_from_attempt and a.outcome in ('unknown', 'query_failed')",
+      [job.id],
+    )).rows[0].n as number;
     if (uncertainSoFar + 1 >= this.o.maxUncertainAttempts) {
       return this.toRecovery(job, attemptId, "unknown_outcome", outcome, { error, attempts: uncertainSoFar + 1 }, httpStatus);
     }
@@ -294,6 +302,12 @@ export class OutboxWorker {
       return "recovery" as const;
     });
     return { jobId: job.id, result: res };
+  }
+
+  /** Pause this worker and make the outage visible to a person: one open auth_failure item until someone confirms. */
+  private async openAuthCircuit(detail: string): Promise<void> {
+    this.authCircuitOpenUntil = Date.now() + this.o.backoffMaxMs;
+    await withTx(this.db, (tx) => openRecovery(tx, { invoiceId: null, kind: "auth_failure", detail: { worker: this.id, error: detail.slice(0, 300), at: new Date().toISOString() } }));
   }
 
   private backoff(attempt: number): number {

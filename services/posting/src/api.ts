@@ -1,12 +1,14 @@
 import Fastify from "fastify";
-import { createReadStream, mkdirSync, writeFileSync } from "node:fs";
-import path from "node:path";
-import os from "node:os";
+import type { FastifyRequest } from "fastify";
+import { createReadStream } from "node:fs";
+import { z, ZodError } from "zod";
 import type { QboClient } from "@ipa/qbo";
 import type { Db } from "./db.ts";
 import type { PostingService } from "./service.ts";
 import type { PipelineDeps } from "./pipeline.ts";
-import { processDocument } from "./pipeline.ts";
+import { processReceived } from "./pipeline.ts";
+import type { Principal, Role } from "./auth.ts";
+import { AuthError, authenticate, requireRole } from "./auth.ts";
 import { reconcile } from "./reconcile.ts";
 import type { Resolution } from "./recovery.ts";
 import { RecoveryDesk } from "./recovery.ts";
@@ -16,8 +18,16 @@ export interface ApiDeps {
   svc: PostingService;
   qbo: QboClient;
   pipeline: PipelineDeps | null;
-  /** Map stored source names to files on disk (demo documents live under data/). */
+  /** Map stored source names to files on disk (demo documents live under data/). Uploaded documents come from the DB. */
   resolveDocument: (sourceName: string) => string | null;
+  /** API key hash -> principal (see auth.ts). Every route except health/readiness needs a key. */
+  keys: Map<string, Principal>;
+  /** Exact origins allowed to call the API from a browser (e.g. the review UI). Empty = no CORS headers. */
+  corsOrigins?: string[];
+  /** Structured request logs (pino via Fastify). */
+  logger?: boolean;
+  /** Readiness probe beyond the DB: e.g. "worker heartbeat recent". */
+  ready?: () => Promise<{ ok: boolean; detail: Record<string, unknown> }>;
 }
 
 export async function listInvoices(db: Db, status?: string) {
@@ -53,57 +63,132 @@ export async function stats(db: Db) {
 }
 
 export function buildApi(d: ApiDeps) {
-  const app = Fastify({ logger: false, bodyLimit: 20 * 1024 * 1024 });
-  app.setErrorHandler((err: Error & { status?: number; code?: string }, _req, reply) => {
-    const status = err.status ?? (err.code === "23505" ? 409 : 500);
-    void reply.status(status).send({ error: err.message });
+  const app = Fastify({ logger: d.logger ? { level: process.env.LOG_LEVEL ?? "info" } : false, bodyLimit: 20 * 1024 * 1024, requestTimeout: 300_000 });
+  app.setErrorHandler((err: Error & { status?: number; statusCode?: number; code?: string }, req, reply) => {
+    if (err instanceof ZodError) return reply.status(400).send({ error: "invalid request", issues: err.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.message}`) });
+    const status = err instanceof AuthError ? err.status : err.status ?? err.statusCode ?? (err.code === "23505" ? 409 : 500);
+    if (status >= 500) req.log.error({ err }, "request failed");
+    return reply.status(status).send({ error: status >= 500 ? "internal error" : err.message });
   });
-  app.addHook("onRequest", async (_req, reply) => {
-    reply.header("access-control-allow-origin", "*");
-    reply.header("access-control-allow-headers", "content-type");
+  const origins = new Set(d.corsOrigins ?? []);
+  app.addHook("onRequest", async (req, reply) => {
+    const origin = req.headers.origin;
+    if (origin && origins.has(origin)) {
+      reply.header("access-control-allow-origin", origin);
+      reply.header("vary", "origin");
+      reply.header("access-control-allow-headers", "content-type, authorization");
+    }
   });
   app.options("/*", async (_req, reply) => reply.status(204).send());
   app.addContentTypeParser(["application/pdf", "image/png", "image/jpeg"], { parseAs: "buffer" }, (_req, body, done) => done(null, body));
 
+  /** The caller, from the API key; never from the request body. */
+  const who = (req: FastifyRequest, role: Role): Principal => {
+    const p = authenticate(d.keys, req.headers.authorization);
+    requireRole(p, role);
+    return p;
+  };
+  const Id = z.object({ id: z.coerce.number().int().positive() });
+
   app.get("/api/health", async () => ({ ok: true }));
-  app.get("/api/stats", async () => stats(d.db));
-  app.get<{ Querystring: { status?: string } }>("/api/invoices", async (req) => listInvoices(d.db, req.query.status));
-  app.get<{ Params: { id: string } }>("/api/invoices/:id", async (req, reply) => (await invoiceDetail(d.db, Number(req.params.id))) ?? reply.status(404).send({ error: "not found" }));
-  app.get<{ Params: { id: string } }>("/api/invoices/:id/document", async (req, reply) => {
-    const inv = (await d.db.query("select source_name, source_mime from invoices where id = $1", [Number(req.params.id)])).rows[0];
+  app.get("/api/ready", async (_req, reply) => {
+    const checks: Record<string, unknown> = {};
+    try {
+      const m = await d.db.query("select count(*)::int as n from schema_migrations");
+      checks.db = "ok";
+      checks.migrations = m.rows[0].n;
+    } catch (e) {
+      checks.db = (e as Error).message;
+    }
+    const extra = d.ready ? await d.ready() : { ok: true, detail: {} };
+    const ok = checks.db === "ok" && extra.ok;
+    return reply.status(ok ? 200 : 503).send({ ok, ...checks, ...extra.detail });
+  });
+  app.get("/api/whoami", async (req) => who(req, "clerk"));
+  app.get("/api/stats", async (req) => (who(req, "clerk"), stats(d.db)));
+  app.get("/api/invoices", async (req) => {
+    who(req, "clerk");
+    const q = z.object({ status: z.string().regex(/^[A-Z_]+$/).optional() }).parse(req.query);
+    return listInvoices(d.db, q.status);
+  });
+  app.get("/api/invoices/:id", async (req, reply) => {
+    who(req, "clerk");
+    return (await invoiceDetail(d.db, Id.parse(req.params).id)) ?? reply.status(404).send({ error: "not found" });
+  });
+  app.get("/api/invoices/:id/document", async (req, reply) => {
+    who(req, "clerk");
+    const id = Id.parse(req.params).id;
+    const inv = (await d.db.query("select i.source_name, i.source_mime, d.bytes, d.mime from invoices i left join documents d on d.sha256 = i.source_sha256 where i.id = $1", [id])).rows[0];
+    if (inv?.bytes) return reply.type(inv.mime).send(inv.bytes);
     const file = inv ? d.resolveDocument(inv.source_name) : null;
     if (!file) return reply.status(404).send({ error: "no document" });
     return reply.type(file.endsWith(".png") ? "image/png" : inv.source_mime).send(createReadStream(file));
   });
-  /** Upload: raw body with the document's content type; ?name=<file name>. */
-  app.post<{ Querystring: { name?: string } }>("/api/invoices", async (req, reply) => {
+  /** Upload: raw body with the document's content type; ?name=<file name>. The bytes are stored before extraction. */
+  app.post("/api/invoices", async (req, reply) => {
+    const p = who(req, "clerk");
     if (!d.pipeline) return reply.status(503).send({ error: "pipeline disabled" });
     const mime = String(req.headers["content-type"] ?? "").split(";")[0]!;
-    const name = req.query.name ?? `upload-${Date.now()}`;
-    const dir = path.join(os.tmpdir(), "ipa-uploads");
-    mkdirSync(dir, { recursive: true });
-    const file = path.join(dir, path.basename(name));
-    writeFileSync(file, req.body as Buffer);
-    return processDocument(d.pipeline, file, mime, name);
+    const q = z.object({ name: z.string().min(1).max(200).optional() }).parse(req.query);
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) return reply.status(400).send({ error: "send the document as the raw request body (application/pdf, image/png or image/jpeg)" });
+    const { id } = await d.svc.receive({ bytes: req.body, mime, name: q.name ?? `upload-${Date.now()}` }, p.user);
+    // Extraction runs after the row exists; a failure there routes the invoice to a person instead of losing it.
+    const done = processReceived(d.pipeline, id).catch((e) => req.log.error({ err: e, invoiceId: id }, "intake failed"));
+    if ((req.query as Record<string, string>).wait === "0") return reply.status(202).send({ id, status: "RECEIVED" });
+    await done;
+    return (await d.db.query("select id, status from invoices where id = $1", [id])).rows[0];
   });
-  app.post<{ Params: { id: string }; Body: { contentHash: string; actor?: string } }>("/api/invoices/:id/approve", async (req) => {
-    await d.svc.approve(Number(req.params.id), req.body.actor ?? "reviewer", req.body.contentHash);
-    return invoiceDetail(d.db, Number(req.params.id));
+  app.post("/api/invoices/:id/approve", async (req) => {
+    const p = who(req, "approver");
+    const id = Id.parse(req.params).id;
+    const b = z.object({ contentHash: z.string().min(1) }).parse(req.body);
+    await d.svc.approve(id, p.user, b.contentHash);
+    return invoiceDetail(d.db, id);
   });
-  app.post<{ Params: { id: string }; Body: { reason: string; actor?: string } }>("/api/invoices/:id/reject", async (req) => {
-    await d.svc.reject(Number(req.params.id), req.body.actor ?? "reviewer", req.body.reason);
-    return invoiceDetail(d.db, Number(req.params.id));
+  app.post("/api/invoices/:id/reject", async (req) => {
+    const p = who(req, "approver");
+    const id = Id.parse(req.params).id;
+    const b = z.object({ reason: z.string().min(1).max(500) }).parse(req.body);
+    await d.svc.reject(id, p.user, b.reason);
+    return invoiceDetail(d.db, id);
   });
-  app.post<{ Params: { id: string }; Body: { patch: Record<string, unknown>; version?: number; actor?: string } }>("/api/invoices/:id/edit", async (req) => {
-    await d.svc.edit(Number(req.params.id), req.body.actor ?? "reviewer", req.body.patch, req.body.version);
-    return invoiceDetail(d.db, Number(req.params.id));
+  app.post("/api/invoices/:id/edit", async (req) => {
+    const p = who(req, "clerk");
+    const id = Id.parse(req.params).id;
+    const b = z.object({ patch: z.record(z.string(), z.unknown()), version: z.number().int().optional() }).parse(req.body);
+    await d.svc.edit(id, p.user, b.patch, b.version);
+    return invoiceDetail(d.db, id);
   });
-  app.get("/api/recovery", async () => (await d.db.query("select q.*, i.fields->>'invoiceNumber' as invoice_number from recovery_queue q left join invoices i on i.id = q.invoice_id order by q.id")).rows);
-  app.post<{ Params: { id: string }; Body: Resolution & { actor?: string } }>("/api/recovery/:id/resolve", async (req) => {
-    await new RecoveryDesk(d.db, d.qbo).resolve(Number(req.params.id), req.body, req.body.actor ?? "controller");
+  app.get("/api/recovery", async (req) => (who(req, "clerk"), (await d.db.query("select q.*, i.fields->>'invoiceNumber' as invoice_number from recovery_queue q left join invoices i on i.id = q.invoice_id order by q.id")).rows));
+  app.post("/api/recovery/:id/resolve", async (req) => {
+    const p = who(req, "controller");
+    const id = Id.parse(req.params).id;
+    await new RecoveryDesk(d.db, d.qbo).resolve(id, ResolutionBody.parse(req.body) as Resolution, p.user);
     return { ok: true };
   });
-  app.get<{ Querystring: { limit?: string } }>("/api/audit", async (req) => (await d.db.query("select a.*, i.fields->>'invoiceNumber' as invoice_number from audit_log a left join invoices i on i.id = a.invoice_id order by a.id desc limit $1", [Number(req.query.limit ?? 200)])).rows);
-  app.post("/api/reconcile", async () => reconcile(d.db, d.qbo));
+  app.get("/api/audit", async (req) => {
+    who(req, "clerk");
+    const q = z.object({ limit: z.coerce.number().int().min(1).max(1000).default(200) }).parse(req.query);
+    return (await d.db.query("select a.*, i.fields->>'invoiceNumber' as invoice_number from audit_log a left join invoices i on i.id = a.invoice_id order by a.id desc limit $1", [q.limit])).rows;
+  });
+  app.post("/api/reconcile", async (req) => (who(req, "controller"), reconcile(d.db, d.qbo)));
+  app.get("/api/settings", async (req) => (who(req, "clerk"), (await d.db.query("select key, value, updated_by, updated_at from settings order by key")).rows));
+  app.post("/api/settings/:key", async (req) => {
+    const p = who(req, "controller");
+    const key = z.enum(["auto_approve_enabled", "posting_paused"]).parse((req.params as { key: string }).key);
+    const b = z.object({ value: z.boolean() }).parse(req.body);
+    await d.svc.setSetting(key, b.value, p.user);
+    return { key, value: b.value };
+  });
   return app;
 }
+
+const ResolutionBody = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("adopt"), billId: z.string().min(1), override: z.object({ reason: z.string().min(3) }).optional() }),
+  z.object({ action: z.literal("retry") }),
+  z.object({ action: z.literal("close_not_posted"), reason: z.string().min(3) }),
+  z.object({ action: z.literal("accept_ledger") }),
+  z.object({ action: z.literal("acknowledge_deleted"), reason: z.string().min(3) }),
+  z.object({ action: z.literal("confirm_duplicate_voided") }),
+  z.object({ action: z.literal("confirm_auth_restored") }),
+]);

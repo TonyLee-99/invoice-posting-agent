@@ -31,7 +31,10 @@ PDF text layer, 22 by OCR (tesseract.js).
 
 **Simulated:** POs, goods receipts and the vendor master are generated from each invoice's *label* with one controlled
 discrepancy chosen by hash (`eval/procure.ts`): 23 clean, 3 price within tolerance, 4 price over tolerance, 3 tax rate,
-2 currency, 1 each of duplicate, missing PO, unknown vendor, missing receipt, partial receipts.
+2 currency, 1 each of duplicate, missing PO, unknown vendor, missing receipt, partial receipts. When the document prints a
+PO reference (10 of 40, read by a fixed pattern from the parsed text, not by the LLM), the Simulated PO is filed under
+that number, as in the buyer's ERP; the matcher now holds an invoice whose printed PO does not exist
+(`po_reference_unknown`) instead of silently matching another PO.
 
 ## 2. Field extraction (LLM vs regex baseline, same parsed text)
 
@@ -112,28 +115,32 @@ fitted calibrator; with 40 docs a fitted model would overfit. ECE/Brier were not
 ## 4. Explanations and vendor email drafts
 10 drafts on held invoices; a draft is grounded when every number in it appears in the model's input — the
 deterministic findings plus the invoice header (numbered-list markers excluded). It is a numeric-presence check, not a
-semantic one: a number copied into the wrong sentence would still pass. Final run: **10 / 10 grounded**, measured on
-the same 10 cases that were used to find and fix the problem, so there is no held-out number for drafts. First run under the same check:
+semantic one: a number copied into the wrong sentence would still pass. Latest run: **9 / 9 grounded**, measured on
+the cases that were used to find and fix the problem, so there is no held-out number for drafts. The 10th case
+(`ipp/currency-dual-usd-zar-3`) has no recorded reply after the matcher fixes changed its findings and is reported as
+`notRun` in `drafts.json`, not scored. The same check now runs in the service on every draft before it is shown; an
+ungrounded draft is withheld (`services/posting/src/drafts.ts`). First run under the same check:
 4 / 10 — the model computed differences ("the extra 35") that were not in the facts; the matcher now supplies
 `overBy`/`difference` (INC-6).
 
-## 5. Cost and latency (40 invoices, 50 calls)
+## 5. Cost and latency (40 invoices, 49 calls)
 $0.0012 per invoice (list-price equivalent, Haiku 5.5), $0.047 total. LLM latency per invoice p50 9.3 s, p95 22.0 s;
 parse p50 1.8 s, p95 14.4 s (OCR). Most of the LLM latency is starting a `claude -p` subprocess per call (the $0
 subscription backend); the `anthropic` backend calls the Messages API directly. All runs use Haiku 5.5.
 
 ## 6. Reliability (fault injection)
-`results/chaos.json`, 300 seeds with all defenses: 4,180 invoices, 2,799 injected remote events (1,615 failures: 697 5xx before commit, 683
-committed-then-response-lost, 34 hangs without commit, 139 throttling, 62 token expiries; plus 1,184 latency-only), 917 injected worker crashes (exceptions thrown at 5 protocol points inside the worker; real process kills are
+`results/chaos.json`, 300 seeds with all defenses: 4,180 invoices, 3,039 injected remote events (1,773 failures: 797 5xx before commit, 733
+committed-then-response-lost, 42 hangs without commit, 135 throttling, 66 token expiries; plus 1,266 latency-only), 1097 injected worker crashes (exceptions thrown at 5 protocol points inside the worker; real process kills are
 covered by the SIGKILL test), 75 emulator restarts, plus
 stalls and edits: **0 lost invoices, 0 ledger/local mismatches after reconciliation, every seed quiescent after
 faults stopped, 0 duplicate Bills in the 257 non-residual seeds**. 43 seeds were pre-classified as residual-risk eligible (requestid memory lost while
-a write could be invisible or a stale request could land); **one** of them (seed 30: emulator restart + 182 ms
-query lag + reset-after-commit faults) produced 1 duplicate Bill, which reconciliation reported as an orphan and the
-runbook voided. That is the designed residual, not a surprise — but it is real. Ablations (100 seeds each):
-no stable requestid 13/100 seeds violate (31 duplicates); no query-first 12/100 (22); no fencing + no lease guard
-0/100 (random stalls are rare — the deterministic test shows the duplicate when both are off); all defenses off
-85/100 (353 duplicates). Claims are scoped to these injected scenarios. A seed fixes the fault configuration, not the
+a write could be invisible or a stale request could land); **one** of them (seed 100: emulator restart + 248 ms
+query lag + 5xx-after-commit, reset-after-commit and hang-after-commit faults) produced 2 duplicate Bills, which reconciliation reported as orphans and the
+runbook voided. The residual moved from seed 30 (previous run) to seed 100 after the 2026-12 worker changes (one job per
+claim, attempts counted at intent), which change the interleaving under the same fault configuration. That is the designed residual, not a surprise — but it is real. Ablations (100 seeds each):
+no stable requestid 15/100 seeds violate (29 duplicates); no query-first 15/100 (25); no fencing + no lease guard
+1/100 (2, the same residual-eligible seed 100; random stalls are rare — the deterministic test shows the duplicate when both are off); all defenses off
+88/100 (387 duplicates). Claims are scoped to these injected scenarios. A seed fixes the fault configuration, not the
 thread interleaving: re-running a seed reproduces its configuration and invariant outcome, while fault counts vary by a
 few percent between runs.
 

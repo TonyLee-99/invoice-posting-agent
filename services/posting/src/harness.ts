@@ -68,7 +68,8 @@ export async function createHarness(opts: { emulator?: EmulatorOptions; requestT
     },
     reset: async (o: EmulatorOptions) => {
       await emu.stop();
-      await db.query(`truncate invoices, approvals, po_line_reservations, outbox, post_attempts, postings, recovery_queue, audit_log, reconciliation_runs, qbo_tokens restart identity cascade`);
+      await db.query(`truncate invoices, approvals, po_line_reservations, outbox, post_attempts, postings, recovery_queue, audit_log, reconciliation_runs, qbo_tokens, documents restart identity cascade`);
+      await db.query("update settings set value = 'true'::jsonb where key = 'auto_approve_enabled'; update settings set value = 'false'::jsonb where key = 'posting_paused'");
       emuOpts2 = { vendors: [{ id: "56", name: SIM_VENDOR.name, currency: "USD" }], ...o };
       h.priorFaultLog = [];
       emu = new QboEmulator(emuOpts2);
@@ -91,8 +92,10 @@ let counter = 0;
 /** A clean, auto-approvable Simulated invoice against PO-SIM-1 (2-way services match). */
 export function simInvoice(n?: number, amountMinor = 12_345): InvoiceFields {
   const k = n ?? ++counter;
+  // Dates 4 days apart: same-vendor invoices with one total within 3 days are held as possible duplicates.
+  const day = (offset: number) => new Date(Date.UTC(2026, 0, 1) + (4 * k + offset) * 86_400_000).toISOString().slice(0, 10);
   return {
-    vendorName: SIM_VENDOR.name, vendorTaxId: null, invoiceNumber: `SIM-${k}`, poNumber: "PO-SIM-1", invoiceDate: "2026-11-01", dueDate: "2026-12-01",
+    vendorName: SIM_VENDOR.name, vendorTaxId: null, invoiceNumber: `SIM-${k}`, poNumber: "PO-SIM-1", invoiceDate: day(0), dueDate: day(30),
     currency: "USD", documentType: "invoice", subtotalMinor: amountMinor, taxMinor: 0, freightMinor: null, totalMinor: amountMinor,
     lines: [{ description: "Maintenance service", quantity: amountMinor / 100, unitPrice: 1, amountMinor }],
   };

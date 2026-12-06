@@ -1,5 +1,5 @@
 import type { Bill, QboClient } from "@ipa/qbo";
-import type { Db } from "./db.ts";
+import type { Db, Tx } from "./db.ts";
 import { withTx } from "./db.ts";
 import { markerFor } from "./payload.ts";
 import { ConflictError, NotFoundError, audit, setStatus } from "./transitions.ts";
@@ -12,7 +12,8 @@ export type Resolution =
   | { action: "close_not_posted"; reason: string }
   | { action: "accept_ledger" }
   | { action: "acknowledge_deleted"; reason: string }
-  | { action: "confirm_duplicate_voided" };
+  | { action: "confirm_duplicate_voided" }
+  | { action: "confirm_auth_restored" };
 
 export interface RecoveryItem {
   id: number;
@@ -37,11 +38,26 @@ export class RecoveryDesk {
   }
 
   async resolve(itemId: number, r: Resolution, actor: string): Promise<void> {
+    // Remote evidence is read first (no locks held during HTTP calls); everything local is re-checked under locks.
     const item = (await this.db.query("select * from recovery_queue where id = $1", [itemId])).rows[0] as RecoveryItem | undefined;
     if (!item) throw new NotFoundError(`recovery item ${itemId} not found`);
     if (item.resolved_at) throw new ConflictError("already resolved");
     const job = item.outbox_id ? (await this.db.query("select * from outbox where id = $1", [item.outbox_id])).rows[0] : null;
     let evidence: Record<string, unknown> = {};
+
+    /**
+     * One transaction per resolution: lock the item (a second resolver waits, then sees it resolved), then the invoice,
+     * then the outbox row, the same order the worker uses, so a resolver and a worker cannot deadlock.
+     */
+    const locked = async <T>(fn: (tx: Tx, cur: { job: OutboxRow | null }) => Promise<T>): Promise<T> =>
+      withTx(this.db, async (tx) => {
+        const it = (await tx.query("select resolved_at from recovery_queue where id = $1 for update", [item.id])).rows[0];
+        if (!it || it.resolved_at) throw new ConflictError("already resolved");
+        if (item.invoice_id) await tx.query("select 1 from invoices where id = $1 for update", [item.invoice_id]);
+        const cur = item.outbox_id ? ((await tx.query("select * from outbox where id = $1 for update", [item.outbox_id])).rows[0] as OutboxRow) : null;
+        return fn(tx, { job: cur });
+      });
+    const postedElsewhere = async (tx: Tx) => (await tx.query("select bill_id from postings where invoice_id = $1 and voided_at is null", [item.invoice_id])).rows[0]?.bill_id as string | undefined;
 
     if (r.action === "adopt") {
       if (!job || !item.invoice_id) throw new ConflictError("adopt needs an invoice with a posting job");
@@ -51,7 +67,10 @@ export class RecoveryDesk {
       if (!sameContent(bill, job.payload)) throw new ConflictError("bill content differs from the approved payload");
       if (!ours && !r.override) throw new ConflictError("bill was not created by this integration; adopting needs an explicit override with a reason");
       evidence = { bill: summarize(bill), ours, override: r.override ?? null };
-      await withTx(this.db, async (tx) => {
+      await locked(async (tx, cur) => {
+        if (cur.job?.status === "pending" || cur.job?.status === "in_flight") throw new ConflictError("the posting job is active again; let it finish or wait for it to fail");
+        const other = await postedElsewhere(tx);
+        if (other) throw new ConflictError(`invoice is already posted as bill ${other}; the extra bill is a duplicate to void`);
         await tx.query(
           `insert into postings (invoice_id, outbox_id, realm_id, bill_id, doc_number, vendor_ref, total_minor, currency, payload_hash, adopted)
            values ($1,$2,$3,$4,$5,$6,$7,$8,$9,true)`,
@@ -73,9 +92,12 @@ export class RecoveryDesk {
       const bills = (await this.qbo.queryBillsByDocNumber(job.doc_number)).filter((b) => b.VendorRef.value === job.vendor_ref);
       if (bills.length) throw new ConflictError(`ledger has ${bills.length} bill(s) with DocNumber ${job.doc_number}; adopt or void instead`);
       evidence = { absentQueryAt: new Date().toISOString(), docNumber: job.doc_number };
-      await withTx(this.db, async (tx) => {
+      await locked(async (tx, cur) => {
+        if (!cur.job || cur.job.status !== "dead") throw new ConflictError(`the posting job is ${cur.job?.status ?? "gone"}, not parked; nothing to ${r.action}`);
+        if (await postedElsewhere(tx)) throw new ConflictError("invoice is already posted");
         if (r.action === "retry") {
-          await tx.query("update outbox set status = 'pending', available_at = now(), lease_owner = null, lease_until = null, updated_at = now() where id = $1", [job.id]);
+          // Fresh uncertainty budget: attempts before this point no longer count towards the recovery threshold.
+          await tx.query("update outbox set status = 'pending', available_at = now(), lease_owner = null, lease_until = null, budget_from_attempt = coalesce((select max(id) from post_attempts where outbox_id = $1), 0), updated_at = now() where id = $1", [job.id]);
           await this.toStatus(tx, item.invoice_id!, "POSTING", actor, "recovery_retry", evidence);
         } else {
           await tx.query("update approvals set voided_at = now(), void_reason = $2 where id = $1 and voided_at is null", [job.approval_id, `closed: ${r.reason}`]);
@@ -92,9 +114,10 @@ export class RecoveryDesk {
       const bill = await this.qbo.getBill(item.bill_id);
       if (!bill) throw new ConflictError("bill no longer exists; use acknowledge_deleted");
       evidence = { bill: summarize(bill) };
-      await withTx(this.db, async (tx) => {
-        // System of record wins: local posting takes the ledger's values.
-        await tx.query("update postings set total_minor = $2, doc_number = $3, vendor_ref = $4 where bill_id = $1 and voided_at is null", [bill.Id, toMinor(bill.TotalAmt, bill.CurrencyRef?.value ?? "USD"), bill.DocNumber ?? "", bill.VendorRef.value]);
+      await locked(async (tx) => {
+        // System of record wins: local posting takes the ledger's values, and the accepted content becomes the new
+        // reference, so a later change to lines, accounts or dates is a new mismatch (not silently accepted).
+        await tx.query("update postings set total_minor = $2, doc_number = $3, vendor_ref = $4, accepted_snapshot = $5 where bill_id = $1 and voided_at is null", [bill.Id, toMinor(bill.TotalAmt, bill.CurrencyRef?.value ?? "USD"), bill.DocNumber ?? "", bill.VendorRef.value, JSON.stringify(acceptedSnapshot(bill))]);
         await this.toStatus(tx, item.invoice_id!, "RECONCILED", actor, "recovery_accept_ledger", evidence);
         await this.close(tx, item.id, r.action, actor, evidence);
       });
@@ -105,7 +128,7 @@ export class RecoveryDesk {
       if (!item.bill_id || !item.invoice_id) throw new ConflictError("acknowledge_deleted needs a bill");
       if (await this.qbo.getBill(item.bill_id)) throw new ConflictError("bill still exists in the ledger");
       evidence = { readAt: new Date().toISOString(), billId: item.bill_id, reason: r.reason };
-      await withTx(this.db, async (tx) => {
+      await locked(async (tx) => {
         await tx.query("update postings set voided_at = now(), void_reason = $2 where bill_id = $1", [item.bill_id, r.reason]);
         await this.toStatus(tx, item.invoice_id!, "REJECTED", actor, "recovery_ack_deleted", evidence);
         await this.close(tx, item.id, r.action, actor, evidence);
@@ -113,11 +136,19 @@ export class RecoveryDesk {
       return;
     }
 
+    if (r.action === "confirm_auth_restored") {
+      if (item.kind !== "auth_failure") throw new ConflictError("confirm_auth_restored applies to auth failures");
+      await this.qbo.listBills(1, 1); // throws if the connection is still not authorized
+      evidence = { readAt: new Date().toISOString(), check: "ledger read succeeded" };
+      await locked((tx) => this.close(tx, item.id, r.action, actor, evidence));
+      return;
+    }
+
     // confirm_duplicate_voided: a person voided the extra Bill in QBO; verify it is gone.
     if (item.kind !== "orphan_remote_bill" || !item.bill_id) throw new ConflictError("confirm_duplicate_voided applies to orphan bills");
     if (await this.qbo.getBill(item.bill_id)) throw new ConflictError("duplicate bill still exists in the ledger; void it in QBO first");
     evidence = { readAt: new Date().toISOString(), billId: item.bill_id };
-    await withTx(this.db, (tx) => this.close(tx, item.id, r.action, actor, evidence));
+    await locked((tx) => this.close(tx, item.id, r.action, actor, evidence));
   }
 
   private async toStatus(tx: Parameters<typeof setStatus>[0], invoiceId: number, to: "POSTED" | "POSTING" | "REJECTED" | "RECONCILED", actor: string, action: string, detail: Record<string, unknown>) {
@@ -126,9 +157,24 @@ export class RecoveryDesk {
     else await audit(tx, { invoiceId, actor, action, detail });
   }
 
-  private async close(tx: Parameters<typeof setStatus>[0], id: number, resolution: string, actor: string, evidence: Record<string, unknown>) {
-    await tx.query("update recovery_queue set resolved_at = now(), resolution = $2, resolved_by = $3, evidence = $4 where id = $1", [id, resolution, actor, JSON.stringify(evidence)]);
+  private async close(tx: Tx, id: number, resolution: string, actor: string, evidence: Record<string, unknown>) {
+    const r = await tx.query("update recovery_queue set resolved_at = now(), resolution = $2, resolved_by = $3, evidence = $4 where id = $1 and resolved_at is null", [id, resolution, actor, JSON.stringify(evidence)]);
+    if (r.rowCount !== 1) throw new ConflictError("already resolved");
   }
+}
+
+interface OutboxRow {
+  id: number;
+  status: string;
+  approval_id: number;
+}
+
+/** The parts of a Bill reconciliation compares, in the same shape as an outbox payload (see sameContent). */
+export function acceptedSnapshot(b: Bill): Record<string, unknown> {
+  return {
+    VendorRef: b.VendorRef, DocNumber: b.DocNumber, ...(b.TxnDate ? { TxnDate: b.TxnDate } : {}), ...(b.DueDate ? { DueDate: b.DueDate } : {}),
+    ...(b.CurrencyRef ? { CurrencyRef: b.CurrencyRef } : {}), Line: b.Line.map((l) => ({ Amount: l.Amount, AccountBasedExpenseLineDetail: l.AccountBasedExpenseLineDetail })),
+  };
 }
 
 function summarize(b: Bill) {

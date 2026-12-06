@@ -6,6 +6,9 @@ const IMG = path.resolve(import.meta.dirname, "../../../docs/img");
 test("review queue: an edit changes the content hash, approval binds the new hash, worker posts, posted invoice is read-only", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("queue")).toBeVisible();
+  // The clerk corrects the invoice; four-eyes means a different person (the approver) approves it.
+  await page.getByTestId("acting-as").locator("select").selectOption("clerk");
+  await expect(page.getByTestId("queue")).toBeVisible();
   await page.getByRole("button", { name: /needs review/i }).click();
   const first = page.locator("[data-testid^=row-]").first();
   await first.click();
@@ -20,6 +23,8 @@ test("review queue: an edit changes the content hash, approval binds the new has
   await expect(page.locator(".hash")).not.toHaveText(hashBefore ?? "");
   await expect(page.getByTestId("status")).toHaveText(/NEEDS REVIEW/);
 
+  await page.getByTestId("acting-as").locator("select").selectOption("approver");
+  await expect(page.getByTestId("status")).toHaveText(/NEEDS REVIEW/);
   await page.getByTestId("approve").click();
   await expect(page.getByTestId("status")).toHaveText(/APPROVED|POSTING|POSTED/);
   // The worker loop posts it to the QBO emulator within a few seconds.

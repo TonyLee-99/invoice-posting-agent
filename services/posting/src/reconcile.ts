@@ -19,7 +19,7 @@ export interface ReconcileReport {
 }
 
 /**
- * Nightly reconciliation. The ledger (QBO) is the system of record: we never change it, we compare and queue
+ * Scheduled reconciliation (bin/reconcile.ts runs it on an interval). The ledger (QBO) is the system of record: we never change it, we compare and queue
  * every difference for a person. Pass 1 reads each live local posting by Bill Id; pass 2 pages through the
  * ledger and finds Bills carrying our marker that no local posting claims (orphans / duplicates).
  * Any unavailable page marks the run partial; absence is never concluded from a failed read.
@@ -28,9 +28,9 @@ export async function reconcile(db: Db, qbo: QboClient, opts: { pageSize?: numbe
   const actor = opts.actor ?? "reconciler";
   const run = (await db.query<{ id: number }>("insert into reconciliation_runs default values returning id")).rows[0]!.id;
   const rep: ReconcileReport = { runId: run, status: "complete", checked: 0, reconciled: 0, missing: 0, changed: 0, orphans: 0, scannedBills: 0 };
-  // Live postings with the payload that was approved; a posting whose ledger values were accepted by a person
-  // (accept_ledger) is compared on the accepted total only.
-  const postings = (await db.query("select p.*, o.payload, exists (select 1 from recovery_queue q where q.bill_id = p.bill_id and q.resolution = 'accept_ledger') as ledger_accepted from postings p join outbox o on o.id = p.outbox_id where p.voided_at is null order by p.invoice_id")).rows;
+  // Live postings with the payload that was approved; a posting whose ledger content was accepted by a person
+  // (accept_ledger) is compared against that accepted snapshot instead.
+  const postings = (await db.query("select p.*, o.payload from postings p join outbox o on o.id = p.outbox_id where p.voided_at is null order by p.invoice_id")).rows;
   try {
     for (const p of postings) {
       const bill = await qbo.getBill(p.bill_id);
@@ -45,7 +45,7 @@ export async function reconcile(db: Db, qbo: QboClient, opts: { pageSize?: numbe
           return;
         }
         const ledgerMinor = toMinor(bill.TotalAmt, p.currency);
-        const contentOk = p.ledger_accepted || sameContent(bill, p.payload);
+        const contentOk = sameContent(bill, p.accepted_snapshot ? JSON.stringify(p.accepted_snapshot) : p.payload);
         if (ledgerMinor !== p.total_minor || bill.VendorRef.value !== p.vendor_ref || bill.DocNumber !== p.doc_number || (bill.CurrencyRef?.value ?? p.currency) !== p.currency || !contentOk) {
           rep.changed++;
           await openRecovery(tx, {
@@ -81,7 +81,11 @@ export async function reconcile(db: Db, qbo: QboClient, opts: { pageSize?: numbe
       start += pageSize;
     }
   } catch (e) {
-    if (!(e instanceof QboUnavailableError)) throw e;
+    if (!(e instanceof QboUnavailableError)) {
+      // A bug or a database error: the run must not stay "running" forever; record it and let the caller see it.
+      await db.query("update reconciliation_runs set finished_at = now(), status = 'failed', error = $2, counts = $3 where id = $1", [run, String((e as Error).message ?? e).slice(0, 1000), JSON.stringify(rep)]);
+      throw e;
+    }
     rep.status = "partial";
   }
   await db.query("update reconciliation_runs set finished_at = now(), status = $2, counts = $3 where id = $1", [run, rep.status, JSON.stringify(rep)]);

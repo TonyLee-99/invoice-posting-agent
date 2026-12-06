@@ -4,14 +4,15 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import type { LlmExtraction, ScalarField } from "@ipa/domain";
-import { CRITICAL_FIELDS } from "@ipa/domain";
+import { CRITICAL_FIELDS, fromMinor } from "@ipa/domain";
 import { Parser, applyStatedFx, baselineExtract, fieldConfidence, llmExtract, toFields } from "@ipa/extract";
 import type { LLMResponse } from "@ipa/llm";
-import { createClient, extractJson } from "@ipa/llm";
+import { ReplayMissError, createClient, extractJson } from "@ipa/llm";
 import type { Discrepancy } from "@ipa/matching";
 import { route, threeWayMatch } from "@ipa/matching";
 import type { ManifestDoc } from "./prepare.ts";
 import { gtFields, procurementFor } from "./procure.ts";
+import { DRAFT_SYSTEM, Draft, ungroundedNumbers } from "../services/posting/src/drafts.ts";
 import { aggregate, bootstrapF1, calibrationError, pairedBootstrapF1Diff, scoreDoc, wilson } from "./score.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -42,7 +43,7 @@ function sample(n: number): ManifestDoc[] {
 }
 
 const docs = sample(N);
-const llm = createClient(BACKEND === "replay" ? "replay" : "claude-cli", { callLog: BACKEND === "replay" ? undefined : path.join(ROOT, "results/llm_calls.jsonl") });
+const llm = createClient(BACKEND === "replay" ? "replay" : "claude-cli", { concurrency: Number(arg("--concurrency", "2")), callLog: BACKEND === "replay" ? undefined : path.join(ROOT, "results/llm_calls.jsonl") });
 const parser = new Parser({ cacheDir: path.join(ROOT, "cache/replay/parse"), tessdataDir: path.join(ROOT, "data/tessdata"), offline: BACKEND === "replay" });
 
 interface DocRun {
@@ -113,7 +114,7 @@ const extraction = {
 };
 
 // ---- matching + routing ---------------------------------------------------------------------------------
-const cases = runs.map((r) => ({ r, proc: procurementFor(r.doc) }));
+const cases = runs.map((r) => ({ r, proc: procurementFor(r.doc, r.text) }));
 function decide(fields: ReturnType<typeof gtFields>, proc: ReturnType<typeof procurementFor>, conf: DocRun["conf"], human: boolean, threshold: number) {
   const m = threeWayMatch({ fields, vendors: proc.vendor ? [proc.vendor] : [], purchaseOrders: proc.pos, receipts: proc.receipts, isDuplicate: proc.isDuplicate, fxRates: proc.fxRates });
   const rt = route({ match: m, totalMinor: fields.totalMinor, confidence: conf, humanVerified: human }, { version: "eval", minFieldConfidence: threshold, autoApproveCapMinor: 1e12, autoApproveEnabled: true });
@@ -144,30 +145,30 @@ const routing = {
 };
 
 // ---- exception explanations + vendor email drafts ---------------------------------------------------------
-const DRAFT_SYSTEM = `You help an accounts-payable clerk. You get the invoice header and the deterministic match findings (JSON).
-Write (1) "explanation": 2-3 plain-English sentences for the clerk on why the invoice was held and what to check, and
-(2) a short, polite vendor email asking for a corrected invoice or confirmation. Use ONLY numbers that appear in the input. Do not decide anything; do not promise payment.
-Return ONLY JSON: {"explanation": string, "email_subject": string, "email_body": string}.`;
 const reviewCases = cases.filter(({ r, proc }) => r.llm && decide(applyStatedFx(toFields(r.llm), r.text), proc, r.conf, true, THRESHOLD).m.discrepancies.length > 0).slice(0, DRAFTS_N);
 const drafts = [];
 for (const { r, proc } of reviewCases) {
   const f = applyStatedFx(toFields(r.llm!), r.text);
   const d = decide(f, proc, r.conf, true, THRESHOLD);
-  const input = { invoice: { vendor: f.vendorName, invoiceNumber: f.invoiceNumber, invoiceDate: f.invoiceDate, currency: f.currency, total: f.totalMinor === null ? null : f.totalMinor / 100, poNumber: d.m.poNumber }, findings: d.m.discrepancies.map((x: Discrepancy) => ({ code: x.code, message: x.message, facts: x.facts })) };
-  const resp = await llm.complete({ model: MODEL, system: DRAFT_SYSTEM, prompt: JSON.stringify(input), purpose: "draft", effort: "low" });
-  type Draft = { explanation: string; email_subject: string; email_body: string };
+  const input = { invoice: { vendor: f.vendorName, invoiceNumber: f.invoiceNumber, invoiceDate: f.invoiceDate, currency: f.currency, total: f.totalMinor === null ? null : fromMinor(f.totalMinor, f.currency ?? "USD"), poNumber: d.m.poNumber }, findings: d.m.discrepancies.map((x: Discrepancy) => ({ code: x.code, message: x.message, facts: x.facts })) };
+  let resp: LLMResponse;
+  try {
+    resp = await llm.complete({ model: MODEL, system: DRAFT_SYSTEM, prompt: JSON.stringify(input), purpose: "draft", effort: "low" });
+  } catch (e) {
+    // A draft input that has no recorded reply is reported as not run, never scored or filled in.
+    if (!(e instanceof ReplayMissError)) throw e;
+    drafts.push({ docId: r.doc.docId, scenario: proc.scenario, codes: d.m.discrepancies.map((x) => x.code), notRun: "no recorded reply for this input (replay cache miss)", calls: [] as LLMResponse[] });
+    continue;
+  }
   let out: Draft | null;
-  try { out = extractJson(resp.text) as Draft; } catch { out = null; }
-  // Dates may be reworded ("24 April 2025"), so their parts count as given.
-  const allowed = new Set((JSON.stringify(input).match(/\d+(?:\.\d+)?/g) ?? []).map(normNum));
-  // Numbered-list markers ("1. ") are not quantities; everything else must appear in the input.
-  const prose = out ? `${out.explanation} ${out.email_subject} ${out.email_body}`.replace(/(^|\n)\s*\d+[.)]\s/g, "$1") : "";
-  const used = (prose.match(/\d+(?:[.,]\d+)*/g) ?? []).map((x) => normNum(x.replace(/,(?=\d{3})/g, "")));
-  const ungrounded = used.filter((x) => !allowed.has(x));
+  try { out = Draft.parse(extractJson(resp.text)); } catch { out = null; }
+  // Same check the service runs on every draft before showing it (services/posting/src/drafts.ts).
+  const ungrounded = out ? ungroundedNumbers(out, input) : [];
   drafts.push({ docId: r.doc.docId, scenario: proc.scenario, codes: d.m.discrepancies.map((x) => x.code), ok: Boolean(out), ungroundedNumbers: ungrounded, grounded: Boolean(out) && ungrounded.length === 0, draft: out, costUsd: resp.costUsd, latencyMs: resp.latencyMs, calls: [resp] });
   r.calls.push(resp);
 }
-const draftsOut = { n: drafts.length, grounded: drafts.filter((d) => d.grounded).length, groundedRate: drafts.length ? round(drafts.filter((d) => d.grounded).length / drafts.length) : null, drafts: drafts.map(({ calls: _c, ...x }) => x) };
+const ran = drafts.filter((d) => !("notRun" in d)) as { grounded: boolean }[];
+const draftsOut = { n: ran.length, notRun: drafts.length - ran.length, grounded: ran.filter((d) => d.grounded).length, groundedRate: ran.length ? round(ran.filter((d) => d.grounded).length / ran.length) : null, drafts: drafts.map(({ calls: _c, ...x }) => x) };
 
 // ---- cost / latency -------------------------------------------------------------------------------------
 const perDoc = runs.map((r) => ({ cost: r.calls.reduce((s, c) => s + c.costUsd, 0), llmMs: r.calls.reduce((s, c) => s + c.latencyMs, 0), parseMs: r.parse.ms, calls: r.calls.length }));
@@ -205,4 +206,3 @@ if (CHECK && diff) process.exit(1);
 
 function count(xs: string[]) { const c: Record<string, number> = {}; for (const x of xs) c[x] = (c[x] ?? 0) + 1; return c; }
 function round(x: number, d = 4) { const f = 10 ** d; return Math.round(x * f) / f; }
-function normNum(s: string) { const n = Number(s.replace(/,/g, "")); return Number.isFinite(n) ? String(Math.round(n * 100) / 100) : s; }

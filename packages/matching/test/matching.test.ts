@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GoodsReceipt, InvoiceFields, PurchaseOrder, Vendor } from "@ipa/domain";
-import { route, threeWayMatch } from "../src/index.ts";
+import { vendorNamesMatch } from "@ipa/domain";
+import { DEFAULT_MATCH_POLICY, route, threeWayMatch } from "../src/index.ts";
 import type { MatchInput } from "../src/index.ts";
 
 const vendor: Vendor = { vendorId: "V1", name: "Nordhafen Workshop Supplies GmbH", aliases: [], taxId: null, qboVendorId: "56", currency: "EUR" };
@@ -63,7 +64,7 @@ describe("threeWayMatch", () => {
     const m = threeWayMatch(input({ purchaseOrders: [distractor, po()] }));
     expect(m.poNumber).toBe("PO-1");
   });
-  it("2-way match for services ignores receipts but checks ordered quantity", () => {
+  it("2-way match for services ignores receipts", () => {
     const svc = po({ kind: "services" });
     expect(threeWayMatch(input({ purchaseOrders: [svc], receipts: [] })).discrepancies).toEqual([]);
     expect(threeWayMatch(input({ purchaseOrders: [svc], receipts: [] })).matchType).toBe("2-way");
@@ -130,5 +131,119 @@ describe("dual-currency documents (lines in one currency, amount payable in anot
   });
   it("an ordinary invoice in a third currency is still a currency mismatch", () => {
     expect(threeWayMatch({ fields: fields({ currency: "GBP" }), vendors: [vendor], purchaseOrders: [po()], receipts: [gr(10, 40)] }).discrepancies.map((x) => x.code)).toEqual(["currency_mismatch"]);
+  });
+});
+
+describe("PO consumption across invoices (regressions)", () => {
+  const svcPo = po({ poNumber: "PO-S", kind: "services", taxRate: null, lines: [{ lineNo: 1, description: "Monthly retainer", quantity: 1, unitPrice: 5000 }] });
+  const retainer = (n: string) => fields({ invoiceNumber: n, poNumber: "PO-S", subtotalMinor: 500_000, taxMinor: 0, totalMinor: 500_000, lines: [{ description: "Monthly retainer", quantity: 1, unitPrice: 5000, amountMinor: 500_000 }] });
+  it("services PO cannot be billed twice: a second invoice for an already-billed amount goes to review", () => {
+    const first = threeWayMatch({ fields: retainer("INV-1"), vendors: [vendor], purchaseOrders: [svcPo], receipts: [] });
+    expect(first.discrepancies).toEqual([]);
+    for (const reserved of [500_000, 2_500_000]) {
+      const m = threeWayMatch({ fields: retainer("INV-2"), vendors: [vendor], purchaseOrders: [svcPo], receipts: [], reservedAmountByOthers: { "PO-S:1": reserved } });
+      expect(m.discrepancies.map((d) => d.code)).toContain("amount_over_po");
+      expect(route({ match: m, totalMinor: 500_000, confidence: conf }).decision).toBe("NEEDS_REVIEW");
+    }
+  });
+  it("services PO can be billed in parts up to its amount", () => {
+    const half = fields({ invoiceNumber: "INV-3", poNumber: "PO-S", subtotalMinor: 250_000, taxMinor: 0, totalMinor: 250_000, lines: [{ description: "Monthly retainer", quantity: 1, unitPrice: 2500, amountMinor: 250_000 }] });
+    expect(threeWayMatch({ fields: half, vendors: [vendor], purchaseOrders: [svcPo], receipts: [], reservedAmountByOthers: { "PO-S:1": 250_000 } }).discrepancies).toEqual([]);
+  });
+  it("goods: billed quantity plus quantities billed by others cannot exceed the ordered quantity", () => {
+    // Over-delivery was received (12 of 10 ordered); billing 10 more after 5 were billed elsewhere exceeds the order.
+    const m = threeWayMatch(input({ receipts: [gr(20, 40)], reservedByOthers: { "PO-1:1": 5 } }));
+    expect(m.discrepancies.map((d) => d.code)).toContain("qty_over_ordered");
+  });
+  it("invoice with zero extracted lines does not auto-approve against a PO", () => {
+    const noLines = fields({ poNumber: "PO-1", lines: [], subtotalMinor: 950_000, taxMinor: 0, totalMinor: 950_000 });
+    const small = po({ lines: [{ lineNo: 1, description: "Brake pads trailer axle set", quantity: 10, unitPrice: 50 }], taxRate: null });
+    const m = threeWayMatch({ fields: noLines, vendors: [vendor], purchaseOrders: [small], receipts: [] });
+    expect(m.discrepancies.map((d) => d.code)).toContain("lines_missing");
+    expect(m.discrepancies.map((d) => d.code)).toContain("amount_over_po");
+    expect(route({ match: m, totalMinor: 950_000, confidence: conf }).decision).toBe("NEEDS_REVIEW");
+  });
+  it("property: any auto-approved invoice has subtotal within the PO value not yet billed (seeded random cases)", () => {
+    let s = 12345;
+    const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+    let autos = 0;
+    for (let k = 0; k < 400; k++) {
+      const qty = 1 + Math.floor(rnd() * 10), unit = 10 + Math.floor(rnd() * 90);
+      const p = po({ poNumber: "PO-P", kind: rnd() < 0.5 ? "services" : "goods", taxRate: null, lines: [{ lineNo: 1, description: "Brake pads trailer axle set", quantity: qty, unitPrice: unit }] });
+      const billedQty = 1 + Math.floor(rnd() * 12);
+      const amount = Math.round(billedQty * unit * (0.9 + rnd() * 0.2) * 100);
+      const lines = rnd() < 0.15 ? [] : [{ description: "Brake pads, trailer axle set", quantity: billedQty, unitPrice: unit, amountMinor: amount }];
+      const f = fields({ poNumber: "PO-P", lines, subtotalMinor: amount, taxMinor: 0, totalMinor: amount });
+      const reservedAmt = rnd() < 0.5 ? Math.floor(rnd() * qty * unit * 100) : 0;
+      const reservedQty = p.kind === "goods" ? Math.floor(rnd() * qty) : 0;
+      const m = threeWayMatch({ fields: f, vendors: [vendor], purchaseOrders: [p], receipts: [{ grNumber: "G", poNumber: "PO-P", receivedAt: "2026-01-01", lines: [{ poLineNo: 1, quantityReceived: qty }] }], reservedByOthers: { "PO-P:1": reservedQty }, reservedAmountByOthers: { "PO-P:1": reservedAmt } });
+      if (route({ match: m, totalMinor: amount, confidence: conf }).decision !== "AUTO_APPROVE") continue;
+      autos++;
+      const poValue = qty * unit * 100;
+      const tol = Math.max(Math.round(poValue * DEFAULT_MATCH_POLICY.priceTolerancePct), DEFAULT_MATCH_POLICY.priceToleranceAbsMinor);
+      expect(amount).toBeLessThanOrEqual(poValue - reservedAmt + tol);
+    }
+    expect(autos).toBeGreaterThan(10); // the property is not vacuous
+  });
+});
+
+describe("vendor and PO identity (regressions)", () => {
+  const mk = (name: string, id: string): Vendor => ({ vendorId: id, name, aliases: [], taxId: null, qboVendorId: id, currency: "EUR" });
+  it("fuzzy vendor match is on whole tokens, not substrings", () => {
+    expect(vendorNamesMatch("AB Ltd", "Fabrikam Inc")).toBe(false);
+    expect(vendorNamesMatch("Co-op", "Cooper Industries")).toBe(false);
+    expect(vendorNamesMatch("Acme", "Acme Holdings Fraud LLC")).toBe(false);
+    expect(vendorNamesMatch("Nordhafen Workshop", "Nordhafen Workshop Supplies")).toBe(true);
+  });
+  it("a vendor resolved only by a fuzzy name goes to review", () => {
+    const m = threeWayMatch(input({ fields: fields({ vendorName: "Nordhafen Workshop Supplies Hamburg" }) }));
+    expect(m.vendorId).toBe("V1");
+    expect(m.discrepancies.map((d) => d.code)).toEqual(["vendor_fuzzy"]);
+  });
+  it("two fuzzy candidates are ambiguous, not first-in-list", () => {
+    const a = mk("Nordhafen Workshop Supplies North", "VA"), b = mk("Nordhafen Workshop Supplies South", "VB");
+    const m = threeWayMatch(input({ vendors: [a, b], fields: fields({ vendorName: "Nordhafen Workshop Supplies" }) }));
+    expect(m.vendorId).toBeNull();
+    expect(m.discrepancies.map((d) => d.code)).toContain("vendor_ambiguous");
+  });
+  it("a printed PO number that does not exist is not silently replaced by another PO", () => {
+    const m = threeWayMatch(input({ fields: fields({ poNumber: "PO-999" }) }));
+    expect(m.discrepancies.map((d) => d.code)).toContain("po_reference_unknown");
+  });
+  it("two equally good POs are ambiguous", () => {
+    const m = threeWayMatch(input({ purchaseOrders: [po({ poNumber: "PO-A" }), po({ poNumber: "PO-B" })], receipts: [] }));
+    expect(m.discrepancies.map((d) => d.code)).toContain("po_ambiguous");
+  });
+  it("possible duplicate (same vendor, amount and date, different number) goes to review", () => {
+    const m = threeWayMatch(input({ possibleDuplicates: [{ invoiceId: 7, invoiceNumber: "IN0089226" }] }));
+    expect(m.discrepancies.map((d) => d.code)).toEqual(["possible_duplicate"]);
+    expect(route({ match: m, totalMinor: 357000, confidence: conf }).decision).toBe("NEEDS_REVIEW");
+  });
+});
+
+describe("tolerance boundaries", () => {
+  const withPrice = (unit: number) => input({ purchaseOrders: [po({ lines: [{ lineNo: 1, description: "Brake pads trailer axle set", quantity: 10, unitPrice: unit }, po().lines[1]!] })] });
+  // Line 1 is billed at 1,000.00; tolerance is max(2% of expected, 1.00).
+  it.each([[98.1, []], [97.9, ["price_over_tolerance"]]])("PO unit %s -> %j", (unit, expected) => {
+    expect(codes(withPrice(unit as number))).toEqual(expected);
+  });
+  it("exactly at the tolerance passes; one cent over is flagged", () => {
+    // expected 980.39 -> tolerance round(19.6078) = 19.61; billed 1000.00 = expected + 19.61.
+    const at = input({ purchaseOrders: [po({ lines: [{ lineNo: 1, description: "Brake pads trailer axle set", quantity: 1, unitPrice: 980.39 }, po().lines[1]!] })], fields: fields({ lines: [{ description: "Brake pads, trailer axle set", quantity: 1, unitPrice: 1000, amountMinor: 100000 }, fields().lines[1]!] }), receipts: [{ grNumber: "G", poNumber: "PO-1", receivedAt: "2026-01-01", lines: [{ poLineNo: 1, quantityReceived: 1 }, { poLineNo: 2, quantityReceived: 40 }] }] });
+    expect(codes(at)).toEqual([]);
+    const over = { ...at, fields: fields({ subtotalMinor: 300001, totalMinor: 357001, lines: [{ description: "Brake pads, trailer axle set", quantity: 1, unitPrice: 1000.01, amountMinor: 100001 }, fields().lines[1]!] }) };
+    expect(codes(over)).toEqual(["price_over_tolerance"]);
+  });
+});
+
+describe("auto-approval cap in the policy currency", () => {
+  const m = () => threeWayMatch(input());
+  const policy = { version: "t", minFieldConfidence: 0.9, autoApproveCapMinor: 1_000_000, autoApproveEnabled: true };
+  it("converts the invoice total with the reference rate before comparing with the USD cap", () => {
+    expect(route({ match: m(), totalMinor: 5_000_000, currency: "NAD", fxRates: { "USD/NAD": 18.4 }, confidence: conf }, policy).decision).toBe("AUTO_APPROVE");
+    expect(route({ match: m(), totalMinor: 2_000_000, currency: "JPY", fxRates: { "USD/JPY": 150 }, confidence: conf }, policy).decision).toBe("NEEDS_REVIEW");
+  });
+  it("without a reference rate a foreign-currency invoice is not auto-approved", () => {
+    expect(route({ match: m(), totalMinor: 357000, currency: "EUR", fxRates: {}, confidence: conf }, policy).decision).toBe("NEEDS_REVIEW");
   });
 });

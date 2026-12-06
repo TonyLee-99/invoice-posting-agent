@@ -1,6 +1,6 @@
 import { v5 as uuidv5 } from "uuid";
 import type { GoodsReceipt, InvoiceFields, PurchaseOrder, ScalarField, Vendor } from "@ipa/domain";
-import { InvoiceFields as InvoiceFieldsSchema, contentHash, normalizeInvoiceNumber } from "@ipa/domain";
+import { InvoiceFields as InvoiceFieldsSchema, contentHash, normalizeInvoiceNumber, sha256 } from "@ipa/domain";
 import type { MatchPolicy, MatchResult, RouteResult, RoutingPolicy } from "@ipa/matching";
 import { DEFAULT_MATCH_POLICY, DEFAULT_ROUTING_POLICY, resolveVendor, route, threeWayMatch } from "@ipa/matching";
 import type { Db, Tx } from "./db.ts";
@@ -37,6 +37,8 @@ export interface InvoiceRow {
   decision: string | null;
   extraction_meta: Record<string, unknown> | null;
 }
+
+export const EMPTY_FIELDS: InvoiceFields = { vendorName: null, vendorTaxId: null, invoiceNumber: null, poNumber: null, invoiceDate: null, dueDate: null, currency: null, documentType: "invoice", subtotalMinor: null, taxMinor: null, freightMinor: null, totalMinor: null, lines: [] };
 
 const EDITABLE: InvoiceStatus[] = ["EXTRACTED", "MATCHED", "NEEDS_REVIEW", "AUTO_APPROVED", "APPROVED", "REJECTED"];
 
@@ -81,12 +83,42 @@ export class PostingService {
     return { vendors, pos, receipts };
   }
 
-  private async reservedByOthers(tx: Tx, poNumber: string, invoiceId: number): Promise<Record<string, number>> {
-    const r = await tx.query<{ line_no: number; q: number }>(
-      "select line_no, sum(quantity)::float8 as q from po_line_reservations where po_number = $1 and active and invoice_id <> $2 group by line_no",
+  private async reservedByOthers(tx: Tx, poNumber: string, invoiceId: number): Promise<{ qty: Record<string, number>; amount: Record<string, number> }> {
+    const r = await tx.query<{ line_no: number; q: number; a: number }>(
+      "select line_no, sum(quantity)::float8 as q, sum(amount_minor)::float8 as a from po_line_reservations where po_number = $1 and active and invoice_id <> $2 group by line_no",
       [poNumber, invoiceId],
     );
-    return Object.fromEntries(r.rows.map((x) => [`${poNumber}:${x.line_no}`, x.q]));
+    return {
+      qty: Object.fromEntries(r.rows.map((x) => [`${poNumber}:${x.line_no}`, x.q])),
+      amount: Object.fromEntries(r.rows.map((x) => [`${poNumber}:${x.line_no}`, x.a])),
+    };
+  }
+
+  /** Same vendor, same total, invoice date within 3 days, different number, still live: maybe one invoice received twice. */
+  private async possibleDuplicates(tx: Tx, invoiceId: number, vendorId: string | null, fields: InvoiceFields): Promise<{ invoiceId: number; invoiceNumber: string | null }[]> {
+    if (!vendorId || fields.totalMinor === null || !fields.invoiceDate) return [];
+    const r = await tx.query(
+      `select id, fields->>'invoiceNumber' as n from invoices
+        where vendor_id = $1 and id <> $2 and status <> 'REJECTED' and (fields->>'totalMinor')::bigint = $3
+          and invoice_number_norm is distinct from $4 and fields->>'invoiceDate' is not null
+          and abs((fields->>'invoiceDate')::date - $5::date) <= 3
+        order by id limit 5`,
+      [vendorId, invoiceId, fields.totalMinor, normalizeInvoiceNumber(fields.invoiceNumber) || null, fields.invoiceDate],
+    );
+    return r.rows.map((x) => ({ invoiceId: Number(x.id), invoiceNumber: x.n }));
+  }
+
+  /** Operator switch from the settings table (read per decision, so flipping it needs no restart). */
+  async setting(key: "auto_approve_enabled" | "posting_paused", db: Tx | Db = this.db): Promise<boolean> {
+    const r = await db.query("select value from settings where key = $1", [key]);
+    return r.rows[0]?.value === true;
+  }
+
+  async setSetting(key: "auto_approve_enabled" | "posting_paused", value: boolean, actor: string): Promise<void> {
+    await withTx(this.db, async (tx) => {
+      await tx.query("insert into settings (key, value, updated_by) values ($1, $2, $3) on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()", [key, JSON.stringify(value), actor]);
+      await audit(tx, { invoiceId: null, actor, action: "setting_changed", detail: { key, value } });
+    });
   }
 
   /**
@@ -97,13 +129,89 @@ export class PostingService {
     const ref = await this.referenceData(tx);
     const policy = this.opts.matchPolicy ?? DEFAULT_MATCH_POLICY;
     const fxRates = this.opts.fxRates ?? {};
-    let m = threeWayMatch({ fields, vendors: ref.vendors, purchaseOrders: ref.pos, receipts: ref.receipts, isDuplicate, fxRates }, policy);
-    if (m.poNumber) {
-      await tx.query("select 1 from purchase_orders where po_number = $1 for update", [m.poNumber]);
-      const reserved = await this.reservedByOthers(tx, m.poNumber, invoiceId);
-      m = threeWayMatch({ fields, vendors: ref.vendors, purchaseOrders: ref.pos, receipts: ref.receipts, isDuplicate, reservedByOthers: reserved, fxRates }, policy);
+    const base = { fields, vendors: ref.vendors, purchaseOrders: ref.pos, receipts: ref.receipts, isDuplicate, fxRates };
+    const first = threeWayMatch(base, policy);
+    const possibleDuplicates = await this.possibleDuplicates(tx, invoiceId, first.vendorId, fields);
+    if (!first.poNumber) return possibleDuplicates.length ? threeWayMatch({ ...base, possibleDuplicates }, policy) : first;
+    await tx.query("select 1 from purchase_orders where po_number = $1 for update", [first.poNumber]);
+    const reserved = await this.reservedByOthers(tx, first.poNumber, invoiceId);
+    return threeWayMatch({ ...base, possibleDuplicates, reservedByOthers: reserved.qty, reservedAmountByOthers: reserved.amount }, policy);
+  }
+
+  // ---- intake: store first, extract second -------------------------------------------------------
+
+  /** Persist the uploaded bytes and a RECEIVED invoice row in one transaction, before any parsing or LLM call. */
+  async receive(doc: { bytes: Buffer; mime: string; name: string }, actor = "upload"): Promise<{ id: number }> {
+    const sha = sha256(doc.bytes);
+    return withTx(this.db, async (tx) => {
+      await tx.query("insert into documents (sha256, bytes, mime, original_name) values ($1,$2,$3,$4) on conflict (sha256) do nothing", [sha, doc.bytes, doc.mime, doc.name]);
+      const ins = await tx.query<{ id: number }>(
+        "insert into invoices (source_sha256, source_name, source_mime, fields, content_hash, status) values ($1,$2,$3,$4,$5,'RECEIVED') returning id",
+        [sha, doc.name, doc.mime, JSON.stringify(EMPTY_FIELDS), contentHash(EMPTY_FIELDS)],
+      );
+      const id = ins.rows[0]!.id;
+      await audit(tx, { invoiceId: id, actor, action: "received", to: "RECEIVED", detail: { sourceName: doc.name, sha256: sha, bytes: doc.bytes.length } });
+      return { id };
+    });
+  }
+
+  /** The stored document of a RECEIVED invoice, or null if the invoice has moved on. */
+  async receivedDocument(id: number): Promise<{ bytes: Buffer; mime: string; sha256: string } | null> {
+    const r = await this.db.query("select d.bytes, d.mime, d.sha256 from invoices i join documents d on d.sha256 = i.source_sha256 where i.id = $1 and i.status = 'RECEIVED'", [id]);
+    return r.rows[0] ? { bytes: r.rows[0].bytes as Buffer, mime: r.rows[0].mime, sha256: r.rows[0].sha256 } : null;
+  }
+
+  /** Extraction finished for a RECEIVED invoice: duplicate guard, then match + route (same rules as ingest). */
+  async completeExtraction(id: number, input: Omit<IngestInput, "fields" | "sourceSha256" | "sourceName" | "sourceMime"> & { fields: InvoiceFields | null }, actor = "pipeline"): Promise<{ id: number; decision: string; status: InvoiceStatus }> {
+    if (!input.fields) return this.markExtractionFailed(id, String(input.extractionMeta?.error ?? "extraction returned no valid fields"), input.extractionMeta);
+    const fields = InvoiceFieldsSchema.parse(input.fields);
+    return withTx(this.db, async (tx) => {
+      const inv = await this.lock(tx, id);
+      if (inv.status !== "RECEIVED") return { id, decision: inv.decision ?? "", status: inv.status };
+      const sha = (await tx.query("select source_sha256 from invoices where id = $1", [id])).rows[0].source_sha256 as string | null;
+      const ref = await this.referenceData(tx);
+      const vendor = resolveVendor(fields, ref.vendors);
+      const numberNorm = normalizeInvoiceNumber(fields.invoiceNumber);
+      const dup = await this.findDuplicate(tx, id, vendor?.vendorId ?? null, numberNorm, sha);
+      const meta = { ...(input.extractionMeta ?? {}), confidence: input.confidence };
+      await tx.query("update invoices set parsed_text = $2, extracted = $3, extraction_meta = $4, fields = $5, content_hash = $6 where id = $1", [id, input.parsedText ?? null, JSON.stringify(input.extracted ?? null), JSON.stringify(meta), JSON.stringify(fields), contentHash(fields)]);
+      if (dup) {
+        await setStatus(tx, id, "REJECTED", actor, "reject_duplicate", { duplicateOf: dup.id, by: dup.by });
+        const m = threeWayMatch({ fields, vendors: ref.vendors, purchaseOrders: [], receipts: [], isDuplicate: true });
+        const r = route({ match: m, totalMinor: fields.totalMinor, confidence: input.confidence }, this.routing);
+        await tx.query("update invoices set match = $2, decision = 'REJECT', vendor_id = $3, invoice_number_norm = $4 where id = $1", [id, JSON.stringify({ ...m, route: r, duplicateOf: dup.id }), vendor?.vendorId ?? null, numberNorm || null]);
+        return { id, decision: "REJECT", status: "REJECTED" as InvoiceStatus };
+      }
+      if (vendor && numberNorm) await tx.query("select pg_advisory_xact_lock(hashtext($1))", [`${vendor.vendorId}|${numberNorm}`]);
+      await tx.query("update invoices set vendor_id = $2, invoice_number_norm = $3 where id = $1", [id, vendor?.vendorId ?? null, numberNorm || null]);
+      await setStatus(tx, id, "EXTRACTED", actor, "extracted", { model: input.extractionMeta?.model ?? null });
+      return this.matchAndRoute(tx, id, fields, input.confidence, actor, false);
+    });
+  }
+
+  /** Parsing or extraction failed for good: the invoice goes to a person with its document, never disappears. */
+  async markExtractionFailed(id: number, error: string, meta: Record<string, unknown> = {}, actor = "pipeline"): Promise<{ id: number; decision: string; status: InvoiceStatus }> {
+    return withTx(this.db, async (tx) => {
+      const inv = await this.lock(tx, id);
+      if (inv.status !== "RECEIVED") return { id, decision: inv.decision ?? "", status: inv.status };
+      const reason = { code: "extraction_failed", severity: "review", message: `The invoice could not be read automatically (${error.slice(0, 200)}); enter the fields from the document.`, facts: {} };
+      await tx.query("update invoices set extraction_meta = $2, match = $3, decision = 'NEEDS_REVIEW' where id = $1", [id, JSON.stringify({ ...meta, error: error.slice(0, 1000), confidence: null }), JSON.stringify({ vendorId: null, poNumber: null, matchType: "none", discrepancies: [reason], lineMatches: [], policyVersion: null, route: { decision: "NEEDS_REVIEW", reasons: [reason], policyVersion: this.routing.version } })]);
+      await setStatus(tx, id, "NEEDS_REVIEW", actor, "extraction_failed", { error: error.slice(0, 500) });
+      return { id, decision: "NEEDS_REVIEW", status: "NEEDS_REVIEW" as InvoiceStatus };
+    });
+  }
+
+  /** Same vendor + normalized number, or the identical file, among live invoices other than `id`. */
+  private async findDuplicate(tx: Tx, id: number, vendorId: string | null, numberNorm: string, sha: string | null | undefined): Promise<{ id: number; by: string } | null> {
+    if (vendorId && numberNorm) {
+      const r = (await tx.query("select id from invoices where vendor_id = $1 and invoice_number_norm = $2 and status <> 'REJECTED' and id <> $3 limit 1", [vendorId, numberNorm, id])).rows[0];
+      if (r) return { id: Number(r.id), by: "vendor_and_number" };
     }
-    return m;
+    if (sha) {
+      const r = (await tx.query("select id from invoices where source_sha256 = $1 and status <> 'REJECTED' and id <> $2 order by id limit 1", [sha, id])).rows[0];
+      if (r) return { id: Number(r.id), by: "same_file" };
+    }
+    return null;
   }
 
   // ---- ingest + routing -------------------------------------------------------------------------
@@ -115,9 +223,8 @@ export class PostingService {
       const vendor = resolveVendor(fields, ref.vendors);
       const numberNorm = normalizeInvoiceNumber(fields.invoiceNumber);
       if (vendor && numberNorm) await tx.query("select pg_advisory_xact_lock(hashtext($1))", [`${vendor.vendorId}|${numberNorm}`]);
-      const dup = vendor && numberNorm
-        ? (await tx.query("select id from invoices where vendor_id = $1 and invoice_number_norm = $2 and status <> 'REJECTED' limit 1", [vendor.vendorId, numberNorm])).rows[0]
-        : undefined;
+      // The identical file uploaded again is the same invoice, whatever the extraction read this time.
+      const dup = await this.findDuplicate(tx, 0, vendor?.vendorId ?? null, numberNorm, input.sourceSha256);
       const meta = { ...(input.extractionMeta ?? {}), confidence: input.confidence };
       const ins = await tx.query<{ id: number }>(
         `insert into invoices (source_sha256, source_name, source_mime, parsed_text, extracted, extraction_meta, fields, content_hash, status, vendor_id, invoice_number_norm)
@@ -130,7 +237,7 @@ export class PostingService {
         const m = threeWayMatch({ fields, vendors: ref.vendors, purchaseOrders: [], receipts: [], isDuplicate: true });
         const r = route({ match: m, totalMinor: fields.totalMinor, confidence: input.confidence }, this.routing);
         await tx.query("update invoices set match = $2, decision = 'REJECT' where id = $1", [id, JSON.stringify({ ...m, route: r, duplicateOf: dup.id })]);
-        await audit(tx, { invoiceId: id, actor, action: "reject_duplicate", detail: { duplicateOf: dup.id } });
+        await audit(tx, { invoiceId: id, actor, action: "reject_duplicate", detail: { duplicateOf: dup.id, by: dup.by } });
         return { id, decision: "REJECT", status: "REJECTED" as InvoiceStatus };
       }
       return this.matchAndRoute(tx, id, fields, input.confidence, actor, false);
@@ -140,7 +247,8 @@ export class PostingService {
   private async matchAndRoute(tx: Tx, id: number, fields: InvoiceFields, confidence: IngestInput["confidence"], actor: string, edited: boolean): Promise<{ id: number; decision: string; status: InvoiceStatus }> {
     const m = await this.matchLocked(tx, id, fields, false);
     await setStatus(tx, id, "MATCHED", actor, edited ? "rematch_after_edit" : "match", { poNumber: m.poNumber, discrepancies: m.discrepancies.map((d) => d.code) });
-    let r = route({ match: m, totalMinor: fields.totalMinor, confidence, humanVerified: edited }, this.routing);
+    const routing = { ...this.routing, autoApproveEnabled: this.routing.autoApproveEnabled && (await this.setting("auto_approve_enabled", tx)) };
+    let r = route({ match: m, totalMinor: fields.totalMinor, currency: fields.currency, fxRates: this.opts.fxRates ?? {}, confidence, humanVerified: edited }, routing);
     // An edited invoice always needs an explicit human approval of the new content.
     if (edited && r.decision === "AUTO_APPROVE") r = { ...r, decision: "NEEDS_REVIEW" };
     await tx.query("update invoices set match = $2, decision = $3, vendor_id = coalesce($4, vendor_id) where id = $1", [id, JSON.stringify({ ...m, route: r }), r.decision, m.vendorId]);
@@ -165,11 +273,12 @@ export class PostingService {
     const approvalId = ap.rows[0]!.id;
     if (m.poNumber) {
       for (const lm of m.lineMatches) {
-        if (lm.poLineNo === null || lm.quantity === null) continue;
+        if (lm.poLineNo === null) continue;
+        // Goods lines consume a quantity; every line consumes its billed amount (services POs are limited by amount).
         await tx.query(
-          `insert into po_line_reservations (invoice_id, approval_id, po_number, line_no, quantity) values ($1,$2,$3,$4,$5)
-           on conflict (approval_id, po_number, line_no) do update set quantity = po_line_reservations.quantity + excluded.quantity`,
-          [invoiceId, approvalId, m.poNumber, lm.poLineNo, lm.quantity],
+          `insert into po_line_reservations (invoice_id, approval_id, po_number, line_no, quantity, amount_minor) values ($1,$2,$3,$4,$5,$6)
+           on conflict (approval_id, po_number, line_no) do update set quantity = po_line_reservations.quantity + excluded.quantity, amount_minor = po_line_reservations.amount_minor + excluded.amount_minor`,
+          [invoiceId, approvalId, m.poNumber, lm.poLineNo, lm.quantity ?? 0, lm.invoiceAmountMinor],
         );
       }
     }
@@ -195,10 +304,14 @@ export class PostingService {
       const inv = await this.lock(tx, invoiceId);
       if (inv.status !== "NEEDS_REVIEW") throw new ConflictError(`cannot approve from ${inv.status}`);
       if (inv.content_hash !== expectedContentHash) throw new ConflictError("invoice changed since it was displayed; reload and review again");
+      // Four eyes: whoever uploaded the invoice or made its latest edit cannot be the one who approves it.
+      const touched = (await tx.query("select distinct on (action) action, actor from audit_log where invoice_id = $1 and action in ('received', 'edit') order by action, id desc", [invoiceId])).rows as { action: string; actor: string }[];
+      const own = touched.find((t) => t.actor === actor);
+      if (own) throw new ConflictError(own.action === "edit" ? "the person who made the latest edit cannot approve it; another approver must" : "the person who uploaded the invoice cannot approve it; another approver must");
       // Re-check matching under the PO lock: another invoice may have consumed the receipt meanwhile.
       const m = await this.matchLocked(tx, invoiceId, inv.fields, false);
-      const blocking = m.discrepancies.filter((d) => d.code === "qty_over_received" && Number(d.facts.reservedByOthers ?? 0) > 0);
-      if (blocking.length) throw new ConflictError("received quantity is already reserved by another approved invoice");
+      const blocking = m.discrepancies.filter((d) => (["qty_over_received", "qty_over_ordered"].includes(d.code) && Number(d.facts.reservedByOthers ?? 0) > 0) || (d.code === "amount_over_po" && Number(d.facts.billedByOthers ?? 0) > 0));
+      if (blocking.length) throw new ConflictError("the PO quantity or amount is already reserved by another approved invoice");
       await setStatus(tx, invoiceId, "APPROVED", actor, "approve", { contentHash: inv.content_hash });
       await this.createApproval(tx, invoiceId, actor, m);
     });

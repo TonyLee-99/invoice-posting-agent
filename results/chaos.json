@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-11T19:37:42.049Z",
+  "generatedAt": "2026-12-06T15:15:23.990Z",
   "command": "tsx eval/chaos.ts --seeds 300 --ablation-seeds 100 --ablations --shards 4 --out results/chaos.json",
   "firstSeed": 1,
   "variants": {
@@ -10,7 +10,7 @@
         "fencing": true,
         "leaseGuard": true
       },
-      "wallMs": 148364,
+      "wallMs": 137672,
       "summary": {
         "seeds": 300,
         "seedsWithViolation": 1,
@@ -21,42 +21,44 @@
         "residualDuplicatesDetectedByReconcile": 1,
         "invoices": 4180,
         "posted": 4180,
-        "duplicateBills": 1,
+        "duplicateBills": 2,
         "lostInvoices": 0,
         "staleContentPostings": 0,
         "ledgerLocalMismatches": 0,
         "inRecoveryAfterRunbook": 0,
         "notQuiescent": 0,
-        "livenessMsP50": 103,
-        "livenessMsP95": 579,
-        "workerCrashes": 917,
-        "editsApplied": 173,
-        "editsRefused409": 297,
+        "livenessMsP50": 19,
+        "livenessMsP95": 532,
+        "workerCrashes": 1097,
+        "editsApplied": 93,
+        "editsRefused409": 377,
         "faultsFired": {
-          "query:expire_token": 36,
-          "query:latency": 753,
-          "create:hang_after_commit": 186,
-          "create:latency": 421,
-          "query:error500_before": 211,
-          "create:error500_before": 297,
-          "worker_crash": 917,
+          "query:expire_token": 44,
+          "query:latency": 791,
+          "create:error500_before": 384,
+          "create:latency": 471,
+          "query:error500_before": 226,
+          "create:hang_after_commit": 194,
+          "worker_crash": 1097,
           "emulator_restart": 75,
-          "create:error503_before": 189,
-          "create:reset_after_commit": 201,
-          "create:error500_after": 296,
-          "create:throttle429": 139,
-          "create:hang_before_commit": 34,
-          "token:latency": 10,
-          "create:expire_token": 22,
-          "token:expire_token": 4
+          "create:error500_after": 322,
+          "create:reset_after_commit": 217,
+          "create:error503_before": 187,
+          "create:throttle429": 135,
+          "token:latency": 4,
+          "create:hang_before_commit": 42,
+          "create:expire_token": 20,
+          "token:expire_token": 2
         },
-        "recoveryItemsOpened": {}
+        "recoveryItemsOpened": {
+          "auth_failure": 1
+        }
       },
       "violations": [
         {
-          "seed": 30,
+          "seed": 100,
           "residualEligible": true,
-          "duplicates": 1,
+          "duplicates": 2,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -72,55 +74,56 @@
         "fencing": true,
         "leaseGuard": true
       },
-      "wallMs": 51409,
+      "wallMs": 49318,
       "summary": {
         "seeds": 100,
-        "seedsWithViolation": 13,
+        "seedsWithViolation": 15,
         "nonResidualSeeds": 86,
-        "nonResidualSeedsWithViolation": 10,
+        "nonResidualSeedsWithViolation": 11,
         "residualEligibleSeeds": 14,
-        "residualSeedsWithDuplicate": 3,
-        "residualDuplicatesDetectedByReconcile": 2,
+        "residualSeedsWithDuplicate": 4,
+        "residualDuplicatesDetectedByReconcile": 3,
         "invoices": 1380,
         "posted": 1380,
-        "duplicateBills": 31,
+        "duplicateBills": 29,
         "lostInvoices": 0,
         "staleContentPostings": 0,
         "ledgerLocalMismatches": 1,
         "inRecoveryAfterRunbook": 0,
         "notQuiescent": 0,
-        "livenessMsP50": 75,
-        "livenessMsP95": 580,
-        "workerCrashes": 311,
-        "editsApplied": 50,
-        "editsRefused409": 108,
+        "livenessMsP50": 2,
+        "livenessMsP95": 446,
+        "workerCrashes": 376,
+        "editsApplied": 44,
+        "editsRefused409": 114,
         "faultsFired": {
-          "query:expire_token": 15,
-          "query:latency": 249,
-          "create:latency": 156,
-          "create:error500_before": 98,
-          "worker_crash": 311,
-          "emulator_restart": 25,
-          "create:reset_after_commit": 72,
-          "create:error503_before": 56,
-          "create:error500_after": 97,
-          "create:hang_after_commit": 83,
-          "create:throttle429": 39,
-          "create:hang_before_commit": 11,
-          "query:error500_before": 67,
-          "create:expire_token": 6,
-          "token:expire_token": 1
+          "query:expire_token": 21,
+          "create:latency": 166,
+          "create:throttle429": 41,
+          "query:latency": 248,
+          "create:error500_before": 113,
+          "create:expire_token": 10,
+          "token:latency": 3,
+          "worker_crash": 376,
+          "query:error500_before": 73,
+          "emulator_restart": 24,
+          "create:error503_before": 58,
+          "create:reset_after_commit": 71,
+          "create:hang_after_commit": 70,
+          "create:error500_after": 118,
+          "create:hang_before_commit": 9,
+          "token:expire_token": 2
         },
         "recoveryItemsOpened": {
-          "unknown_outcome": 2,
-          "ambiguous_remote": 3
+          "ambiguous_remote": 2,
+          "unknown_outcome": 1
         }
       },
       "violations": [
         {
           "seed": 8,
           "residualEligible": false,
-          "duplicates": 2,
+          "duplicates": 1,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -138,8 +141,38 @@
           "quiescent": true
         },
         {
+          "seed": 27,
+          "residualEligible": true,
+          "duplicates": 1,
+          "lost": 0,
+          "localWithoutLedger": 0,
+          "ledgerWithoutLocal": 0,
+          "staleContent": 0,
+          "quiescent": true
+        },
+        {
           "seed": 30,
           "residualEligible": true,
+          "duplicates": 1,
+          "lost": 0,
+          "localWithoutLedger": 0,
+          "ledgerWithoutLocal": 0,
+          "staleContent": 0,
+          "quiescent": true
+        },
+        {
+          "seed": 34,
+          "residualEligible": false,
+          "duplicates": 1,
+          "lost": 0,
+          "localWithoutLedger": 0,
+          "ledgerWithoutLocal": 0,
+          "staleContent": 0,
+          "quiescent": true
+        },
+        {
+          "seed": 42,
+          "residualEligible": false,
           "duplicates": 1,
           "lost": 0,
           "localWithoutLedger": 0,
@@ -158,19 +191,9 @@
           "quiescent": true
         },
         {
-          "seed": 55,
-          "residualEligible": false,
-          "duplicates": 1,
-          "lost": 0,
-          "localWithoutLedger": 0,
-          "ledgerWithoutLocal": 0,
-          "staleContent": 0,
-          "quiescent": true
-        },
-        {
           "seed": 58,
           "residualEligible": false,
-          "duplicates": 4,
+          "duplicates": 2,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -180,7 +203,7 @@
         {
           "seed": 63,
           "residualEligible": false,
-          "duplicates": 5,
+          "duplicates": 4,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -190,7 +213,7 @@
         {
           "seed": 73,
           "residualEligible": false,
-          "duplicates": 2,
+          "duplicates": 1,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -220,7 +243,7 @@
         {
           "seed": 96,
           "residualEligible": false,
-          "duplicates": 3,
+          "duplicates": 1,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -230,7 +253,7 @@
         {
           "seed": 99,
           "residualEligible": true,
-          "duplicates": 4,
+          "duplicates": 5,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 1,
@@ -240,7 +263,7 @@
         {
           "seed": 100,
           "residualEligible": true,
-          "duplicates": 2,
+          "duplicates": 4,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -256,40 +279,40 @@
         "fencing": true,
         "leaseGuard": true
       },
-      "wallMs": 51756,
+      "wallMs": 49254,
       "summary": {
         "seeds": 100,
-        "seedsWithViolation": 12,
+        "seedsWithViolation": 15,
         "nonResidualSeeds": 86,
-        "nonResidualSeedsWithViolation": 4,
+        "nonResidualSeedsWithViolation": 7,
         "residualEligibleSeeds": 14,
         "residualSeedsWithDuplicate": 8,
         "residualDuplicatesDetectedByReconcile": 8,
         "invoices": 1380,
         "posted": 1380,
-        "duplicateBills": 22,
+        "duplicateBills": 25,
         "lostInvoices": 0,
         "staleContentPostings": 0,
         "ledgerLocalMismatches": 0,
         "inRecoveryAfterRunbook": 0,
         "notQuiescent": 0,
-        "livenessMsP50": 124,
-        "livenessMsP95": 589,
-        "workerCrashes": 324,
-        "editsApplied": 52,
-        "editsRefused409": 106,
+        "livenessMsP50": 23,
+        "livenessMsP95": 538,
+        "workerCrashes": 400,
+        "editsApplied": 43,
+        "editsRefused409": 115,
         "faultsFired": {
-          "create:hang_after_commit": 79,
-          "create:error500_before": 132,
-          "create:latency": 148,
-          "worker_crash": 324,
+          "create:hang_after_commit": 87,
+          "create:error500_before": 141,
+          "create:latency": 163,
+          "worker_crash": 400,
           "emulator_restart": 24,
-          "create:error503_before": 70,
-          "create:error500_after": 133,
-          "create:reset_after_commit": 63,
-          "create:throttle429": 44,
-          "create:hang_before_commit": 11,
-          "create:expire_token": 9,
+          "create:error503_before": 81,
+          "create:error500_after": 153,
+          "create:reset_after_commit": 68,
+          "create:throttle429": 47,
+          "create:hang_before_commit": 13,
+          "create:expire_token": 10,
           "token:latency": 1
         },
         "recoveryItemsOpened": {}
@@ -298,7 +321,7 @@
         {
           "seed": 9,
           "residualEligible": false,
-          "duplicates": 3,
+          "duplicates": 2,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -317,6 +340,26 @@
         },
         {
           "seed": 19,
+          "residualEligible": true,
+          "duplicates": 2,
+          "lost": 0,
+          "localWithoutLedger": 0,
+          "ledgerWithoutLocal": 0,
+          "staleContent": 0,
+          "quiescent": true
+        },
+        {
+          "seed": 25,
+          "residualEligible": false,
+          "duplicates": 1,
+          "lost": 0,
+          "localWithoutLedger": 0,
+          "ledgerWithoutLocal": 0,
+          "staleContent": 0,
+          "quiescent": true
+        },
+        {
+          "seed": 28,
           "residualEligible": true,
           "duplicates": 2,
           "lost": 0,
@@ -348,7 +391,17 @@
         {
           "seed": 45,
           "residualEligible": true,
-          "duplicates": 2,
+          "duplicates": 1,
+          "lost": 0,
+          "localWithoutLedger": 0,
+          "ledgerWithoutLocal": 0,
+          "staleContent": 0,
+          "quiescent": true
+        },
+        {
+          "seed": 47,
+          "residualEligible": false,
+          "duplicates": 1,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -358,7 +411,7 @@
         {
           "seed": 67,
           "residualEligible": false,
-          "duplicates": 2,
+          "duplicates": 1,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -368,7 +421,7 @@
         {
           "seed": 75,
           "residualEligible": false,
-          "duplicates": 2,
+          "duplicates": 1,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -377,6 +430,16 @@
         },
         {
           "seed": 76,
+          "residualEligible": false,
+          "duplicates": 3,
+          "lost": 0,
+          "localWithoutLedger": 0,
+          "ledgerWithoutLocal": 0,
+          "staleContent": 0,
+          "quiescent": true
+        },
+        {
+          "seed": 92,
           "residualEligible": false,
           "duplicates": 1,
           "lost": 0,
@@ -396,19 +459,9 @@
           "quiescent": true
         },
         {
-          "seed": 99,
-          "residualEligible": true,
-          "duplicates": 2,
-          "lost": 0,
-          "localWithoutLedger": 0,
-          "ledgerWithoutLocal": 0,
-          "staleContent": 0,
-          "quiescent": true
-        },
-        {
           "seed": 100,
           "residualEligible": true,
-          "duplicates": 2,
+          "duplicates": 4,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -424,51 +477,62 @@
         "fencing": false,
         "leaseGuard": false
       },
-      "wallMs": 50036,
+      "wallMs": 49337,
       "summary": {
         "seeds": 100,
-        "seedsWithViolation": 0,
+        "seedsWithViolation": 1,
         "nonResidualSeeds": 86,
         "nonResidualSeedsWithViolation": 0,
         "residualEligibleSeeds": 14,
-        "residualSeedsWithDuplicate": 0,
-        "residualDuplicatesDetectedByReconcile": 0,
+        "residualSeedsWithDuplicate": 1,
+        "residualDuplicatesDetectedByReconcile": 1,
         "invoices": 1380,
         "posted": 1380,
-        "duplicateBills": 0,
+        "duplicateBills": 2,
         "lostInvoices": 0,
         "staleContentPostings": 0,
         "ledgerLocalMismatches": 0,
         "inRecoveryAfterRunbook": 0,
         "notQuiescent": 0,
-        "livenessMsP50": 50,
-        "livenessMsP95": 593,
-        "workerCrashes": 326,
-        "editsApplied": 57,
-        "editsRefused409": 101,
+        "livenessMsP50": 2,
+        "livenessMsP95": 529,
+        "workerCrashes": 371,
+        "editsApplied": 46,
+        "editsRefused409": 112,
         "faultsFired": {
-          "query:expire_token": 14,
-          "create:latency": 148,
-          "create:throttle429": 31,
-          "query:latency": 251,
-          "create:error500_before": 107,
-          "worker_crash": 326,
-          "emulator_restart": 24,
-          "create:reset_after_commit": 70,
-          "create:error503_before": 68,
-          "create:error500_after": 99,
-          "create:hang_after_commit": 73,
-          "create:hang_before_commit": 15,
-          "query:error500_before": 68,
-          "token:latency": 3,
-          "create:expire_token": 12,
-          "token:expire_token": 1
+          "query:expire_token": 18,
+          "query:latency": 259,
+          "create:latency": 163,
+          "query:error500_before": 66,
+          "create:error500_before": 117,
+          "worker_crash": 371,
+          "emulator_restart": 23,
+          "create:error503_before": 82,
+          "create:error500_after": 109,
+          "create:hang_after_commit": 72,
+          "create:reset_after_commit": 68,
+          "create:throttle429": 38,
+          "create:hang_before_commit": 11,
+          "token:latency": 2,
+          "create:expire_token": 5,
+          "token:expire_token": 2
         },
         "recoveryItemsOpened": {
-          "unknown_outcome": 2
+          "auth_failure": 1
         }
       },
-      "violations": []
+      "violations": [
+        {
+          "seed": 100,
+          "residualEligible": true,
+          "duplicates": 2,
+          "lost": 0,
+          "localWithoutLedger": 0,
+          "ledgerWithoutLocal": 0,
+          "staleContent": 0,
+          "quiescent": true
+        }
+      ]
     },
     "all_off": {
       "defenses": {
@@ -477,51 +541,51 @@
         "fencing": false,
         "leaseGuard": false
       },
-      "wallMs": 66376,
+      "wallMs": 64779,
       "summary": {
         "seeds": 100,
-        "seedsWithViolation": 85,
+        "seedsWithViolation": 88,
         "nonResidualSeeds": 86,
-        "nonResidualSeedsWithViolation": 72,
+        "nonResidualSeedsWithViolation": 75,
         "residualEligibleSeeds": 14,
         "residualSeedsWithDuplicate": 13,
         "residualDuplicatesDetectedByReconcile": 13,
         "invoices": 1380,
         "posted": 1380,
-        "duplicateBills": 353,
+        "duplicateBills": 387,
         "lostInvoices": 0,
         "staleContentPostings": 0,
-        "ledgerLocalMismatches": 1,
+        "ledgerLocalMismatches": 2,
         "inRecoveryAfterRunbook": 0,
         "notQuiescent": 0,
-        "livenessMsP50": 125,
-        "livenessMsP95": 609,
-        "workerCrashes": 341,
-        "editsApplied": 63,
-        "editsRefused409": 95,
+        "livenessMsP50": 55,
+        "livenessMsP95": 587,
+        "workerCrashes": 411,
+        "editsApplied": 47,
+        "editsRefused409": 111,
         "faultsFired": {
-          "create:hang_after_commit": 88,
-          "create:error500_before": 142,
-          "create:latency": 158,
-          "worker_crash": 341,
-          "emulator_restart": 23,
-          "create:error503_before": 76,
-          "create:error500_after": 150,
-          "create:reset_after_commit": 70,
-          "create:throttle429": 47,
-          "create:hang_before_commit": 11,
-          "create:expire_token": 9,
+          "create:hang_after_commit": 95,
+          "create:error500_before": 156,
+          "create:latency": 170,
+          "worker_crash": 411,
+          "emulator_restart": 24,
+          "create:error503_before": 87,
+          "create:error500_after": 160,
+          "create:reset_after_commit": 74,
+          "create:throttle429": 52,
+          "create:hang_before_commit": 13,
+          "create:expire_token": 11,
           "token:latency": 1
         },
         "recoveryItemsOpened": {
-          "unknown_outcome": 2
+          "unknown_outcome": 4
         }
       },
       "violations": [
         {
           "seed": 1,
           "residualEligible": false,
-          "duplicates": 1,
+          "duplicates": 2,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -531,7 +595,7 @@
         {
           "seed": 3,
           "residualEligible": false,
-          "duplicates": 1,
+          "duplicates": 2,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -541,7 +605,7 @@
         {
           "seed": 4,
           "residualEligible": false,
-          "duplicates": 3,
+          "duplicates": 4,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -551,7 +615,7 @@
         {
           "seed": 5,
           "residualEligible": false,
-          "duplicates": 9,
+          "duplicates": 11,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -561,7 +625,7 @@
         {
           "seed": 6,
           "residualEligible": false,
-          "duplicates": 4,
+          "duplicates": 7,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -581,7 +645,7 @@
         {
           "seed": 9,
           "residualEligible": false,
-          "duplicates": 9,
+          "duplicates": 7,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -591,7 +655,7 @@
         {
           "seed": 10,
           "residualEligible": false,
-          "duplicates": 3,
+          "duplicates": 2,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -611,7 +675,7 @@
         {
           "seed": 12,
           "residualEligible": false,
-          "duplicates": 4,
+          "duplicates": 5,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -621,7 +685,7 @@
         {
           "seed": 13,
           "residualEligible": false,
-          "duplicates": 1,
+          "duplicates": 2,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -631,7 +695,7 @@
         {
           "seed": 14,
           "residualEligible": true,
-          "duplicates": 4,
+          "duplicates": 2,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -661,7 +725,7 @@
         {
           "seed": 17,
           "residualEligible": false,
-          "duplicates": 5,
+          "duplicates": 7,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -701,7 +765,7 @@
         {
           "seed": 21,
           "residualEligible": false,
-          "duplicates": 7,
+          "duplicates": 5,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -721,7 +785,27 @@
         {
           "seed": 23,
           "residualEligible": false,
+          "duplicates": 1,
+          "lost": 0,
+          "localWithoutLedger": 0,
+          "ledgerWithoutLocal": 0,
+          "staleContent": 0,
+          "quiescent": true
+        },
+        {
+          "seed": 24,
+          "residualEligible": false,
           "duplicates": 2,
+          "lost": 0,
+          "localWithoutLedger": 0,
+          "ledgerWithoutLocal": 0,
+          "staleContent": 0,
+          "quiescent": true
+        },
+        {
+          "seed": 25,
+          "residualEligible": false,
+          "duplicates": 1,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -751,7 +835,7 @@
         {
           "seed": 28,
           "residualEligible": true,
-          "duplicates": 1,
+          "duplicates": 3,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -761,7 +845,7 @@
         {
           "seed": 29,
           "residualEligible": false,
-          "duplicates": 1,
+          "duplicates": 2,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -781,7 +865,7 @@
         {
           "seed": 31,
           "residualEligible": false,
-          "duplicates": 2,
+          "duplicates": 9,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -799,27 +883,7 @@
           "quiescent": true
         },
         {
-          "seed": 33,
-          "residualEligible": false,
-          "duplicates": 1,
-          "lost": 0,
-          "localWithoutLedger": 0,
-          "ledgerWithoutLocal": 0,
-          "staleContent": 0,
-          "quiescent": true
-        },
-        {
           "seed": 34,
-          "residualEligible": false,
-          "duplicates": 4,
-          "lost": 0,
-          "localWithoutLedger": 0,
-          "ledgerWithoutLocal": 0,
-          "staleContent": 0,
-          "quiescent": true
-        },
-        {
-          "seed": 35,
           "residualEligible": false,
           "duplicates": 6,
           "lost": 0,
@@ -829,9 +893,9 @@
           "quiescent": true
         },
         {
-          "seed": 36,
-          "residualEligible": true,
-          "duplicates": 1,
+          "seed": 35,
+          "residualEligible": false,
+          "duplicates": 7,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -841,7 +905,7 @@
         {
           "seed": 37,
           "residualEligible": true,
-          "duplicates": 4,
+          "duplicates": 2,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -851,7 +915,7 @@
         {
           "seed": 38,
           "residualEligible": false,
-          "duplicates": 4,
+          "duplicates": 2,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -861,7 +925,7 @@
         {
           "seed": 39,
           "residualEligible": false,
-          "duplicates": 7,
+          "duplicates": 6,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -881,7 +945,7 @@
         {
           "seed": 41,
           "residualEligible": false,
-          "duplicates": 4,
+          "duplicates": 1,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -891,7 +955,7 @@
         {
           "seed": 42,
           "residualEligible": false,
-          "duplicates": 6,
+          "duplicates": 7,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -901,7 +965,7 @@
         {
           "seed": 43,
           "residualEligible": false,
-          "duplicates": 4,
+          "duplicates": 3,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -921,7 +985,7 @@
         {
           "seed": 46,
           "residualEligible": false,
-          "duplicates": 1,
+          "duplicates": 3,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -931,7 +995,7 @@
         {
           "seed": 47,
           "residualEligible": false,
-          "duplicates": 8,
+          "duplicates": 9,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -951,7 +1015,7 @@
         {
           "seed": 49,
           "residualEligible": false,
-          "duplicates": 2,
+          "duplicates": 3,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -961,7 +1025,7 @@
         {
           "seed": 50,
           "residualEligible": false,
-          "duplicates": 4,
+          "duplicates": 6,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -971,7 +1035,7 @@
         {
           "seed": 51,
           "residualEligible": false,
-          "duplicates": 4,
+          "duplicates": 3,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -992,6 +1056,16 @@
           "seed": 53,
           "residualEligible": true,
           "duplicates": 5,
+          "lost": 0,
+          "localWithoutLedger": 0,
+          "ledgerWithoutLocal": 0,
+          "staleContent": 0,
+          "quiescent": true
+        },
+        {
+          "seed": 55,
+          "residualEligible": false,
+          "duplicates": 1,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -1021,7 +1095,7 @@
         {
           "seed": 58,
           "residualEligible": false,
-          "duplicates": 5,
+          "duplicates": 7,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -1049,9 +1123,19 @@
           "quiescent": true
         },
         {
+          "seed": 61,
+          "residualEligible": false,
+          "duplicates": 1,
+          "lost": 0,
+          "localWithoutLedger": 0,
+          "ledgerWithoutLocal": 0,
+          "staleContent": 0,
+          "quiescent": true
+        },
+        {
           "seed": 62,
           "residualEligible": false,
-          "duplicates": 8,
+          "duplicates": 7,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -1061,7 +1145,7 @@
         {
           "seed": 63,
           "residualEligible": false,
-          "duplicates": 9,
+          "duplicates": 10,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -1071,7 +1155,17 @@
         {
           "seed": 64,
           "residualEligible": false,
-          "duplicates": 5,
+          "duplicates": 8,
+          "lost": 0,
+          "localWithoutLedger": 0,
+          "ledgerWithoutLocal": 0,
+          "staleContent": 0,
+          "quiescent": true
+        },
+        {
+          "seed": 65,
+          "residualEligible": false,
+          "duplicates": 1,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -1104,32 +1198,12 @@
           "duplicates": 2,
           "lost": 0,
           "localWithoutLedger": 0,
-          "ledgerWithoutLocal": 0,
+          "ledgerWithoutLocal": 1,
           "staleContent": 0,
           "quiescent": true
         },
         {
           "seed": 69,
-          "residualEligible": false,
-          "duplicates": 2,
-          "lost": 0,
-          "localWithoutLedger": 0,
-          "ledgerWithoutLocal": 0,
-          "staleContent": 0,
-          "quiescent": true
-        },
-        {
-          "seed": 70,
-          "residualEligible": false,
-          "duplicates": 2,
-          "lost": 0,
-          "localWithoutLedger": 0,
-          "ledgerWithoutLocal": 0,
-          "staleContent": 0,
-          "quiescent": true
-        },
-        {
-          "seed": 71,
           "residualEligible": false,
           "duplicates": 3,
           "lost": 0,
@@ -1139,9 +1213,9 @@
           "quiescent": true
         },
         {
-          "seed": 73,
+          "seed": 70,
           "residualEligible": false,
-          "duplicates": 5,
+          "duplicates": 4,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -1149,17 +1223,7 @@
           "quiescent": true
         },
         {
-          "seed": 75,
-          "residualEligible": false,
-          "duplicates": 6,
-          "lost": 0,
-          "localWithoutLedger": 0,
-          "ledgerWithoutLocal": 0,
-          "staleContent": 0,
-          "quiescent": true
-        },
-        {
-          "seed": 76,
+          "seed": 71,
           "residualEligible": false,
           "duplicates": 2,
           "lost": 0,
@@ -1169,9 +1233,39 @@
           "quiescent": true
         },
         {
-          "seed": 77,
+          "seed": 73,
+          "residualEligible": false,
+          "duplicates": 3,
+          "lost": 0,
+          "localWithoutLedger": 0,
+          "ledgerWithoutLocal": 0,
+          "staleContent": 0,
+          "quiescent": true
+        },
+        {
+          "seed": 75,
+          "residualEligible": false,
+          "duplicates": 5,
+          "lost": 0,
+          "localWithoutLedger": 0,
+          "ledgerWithoutLocal": 0,
+          "staleContent": 0,
+          "quiescent": true
+        },
+        {
+          "seed": 76,
           "residualEligible": false,
           "duplicates": 4,
+          "lost": 0,
+          "localWithoutLedger": 0,
+          "ledgerWithoutLocal": 0,
+          "staleContent": 0,
+          "quiescent": true
+        },
+        {
+          "seed": 77,
+          "residualEligible": false,
+          "duplicates": 3,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -1191,7 +1285,7 @@
         {
           "seed": 79,
           "residualEligible": false,
-          "duplicates": 7,
+          "duplicates": 8,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -1201,7 +1295,7 @@
         {
           "seed": 80,
           "residualEligible": false,
-          "duplicates": 5,
+          "duplicates": 10,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -1221,7 +1315,7 @@
         {
           "seed": 82,
           "residualEligible": false,
-          "duplicates": 2,
+          "duplicates": 3,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -1231,7 +1325,7 @@
         {
           "seed": 83,
           "residualEligible": false,
-          "duplicates": 1,
+          "duplicates": 2,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -1261,7 +1355,7 @@
         {
           "seed": 86,
           "residualEligible": false,
-          "duplicates": 5,
+          "duplicates": 3,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -1291,7 +1385,17 @@
         {
           "seed": 89,
           "residualEligible": false,
-          "duplicates": 5,
+          "duplicates": 6,
+          "lost": 0,
+          "localWithoutLedger": 0,
+          "ledgerWithoutLocal": 0,
+          "staleContent": 0,
+          "quiescent": true
+        },
+        {
+          "seed": 91,
+          "residualEligible": true,
+          "duplicates": 3,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -1301,7 +1405,7 @@
         {
           "seed": 94,
           "residualEligible": false,
-          "duplicates": 3,
+          "duplicates": 2,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -1319,19 +1423,9 @@
           "quiescent": true
         },
         {
-          "seed": 96,
-          "residualEligible": false,
-          "duplicates": 1,
-          "lost": 0,
-          "localWithoutLedger": 0,
-          "ledgerWithoutLocal": 0,
-          "staleContent": 0,
-          "quiescent": true
-        },
-        {
           "seed": 97,
           "residualEligible": false,
-          "duplicates": 1,
+          "duplicates": 2,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,
@@ -1361,7 +1455,7 @@
         {
           "seed": 100,
           "residualEligible": true,
-          "duplicates": 8,
+          "duplicates": 10,
           "lost": 0,
           "localWithoutLedger": 0,
           "ledgerWithoutLocal": 0,

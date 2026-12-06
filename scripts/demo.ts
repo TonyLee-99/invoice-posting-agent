@@ -11,7 +11,7 @@ import { Parser } from "@ipa/extract";
 import { createClient } from "@ipa/llm";
 import { QboClient, QboEmulator } from "@ipa/qbo";
 import type { ProcCase } from "../eval/procure.ts";
-import { BASE_URL, OutboxWorker, PgTokenStore, PostingService, RecoveryDesk, buildApi, connect, invoiceDetail, listInvoices, migrate, processDocument, reconcile, stats } from "@ipa/posting";
+import { BASE_URL, OutboxWorker, demoKeys, PgTokenStore, PostingService, RecoveryDesk, buildApi, connect, invoiceDetail, listInvoices, migrate, processDocument, reconcile, stats } from "@ipa/posting";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const args = process.argv.slice(2);
@@ -120,7 +120,7 @@ const rep = await reconcile(db, qbo);
 log(`reconcile: ${JSON.stringify(rep)}`);
 // The controller resolves the drift by accepting the ledger value (RUNBOOK §4).
 const drift = (await new RecoveryDesk(db, qbo).open()).find((x) => x.kind === "reconcile_mismatch");
-if (drift) await new RecoveryDesk(db, qbo).resolve(drift.id, { action: "accept_ledger" }, "controller").catch((e) => log(`resolve: ${e.message}`));
+if (drift) await new RecoveryDesk(db, qbo).resolve(drift.id, { action: "accept_ledger" }, "lee.controller").catch((e) => log(`resolve: ${e.message}`));
 
 const s = await stats(db);
 log(`stats: ${JSON.stringify(s)}`);
@@ -144,7 +144,8 @@ if (args.includes("--export")) {
   await emu.stop();
   await db.end();
 } else if (args.includes("--serve")) {
-  const app = buildApi({ db, svc, qbo, pipeline: deps, resolveDocument: (n) => byName.get(n) ?? null });
+  // Demo mode: the fixed demo keys (auth.ts) and the local UI origin. bin/api.ts is the non-demo entry point.
+  const app = buildApi({ db, svc, qbo, pipeline: deps, resolveDocument: (n) => byName.get(n) ?? null, keys: demoKeys(), corsOrigins: ["http://localhost:3000", "http://127.0.0.1:3000"], logger: true });
   await app.listen({ port: 4000, host: "127.0.0.1" });
   log("API on http://127.0.0.1:4000 (worker loop running)");
   setInterval(() => void worker.tick().catch((e) => log(`worker: ${e.message}`)), 1000);

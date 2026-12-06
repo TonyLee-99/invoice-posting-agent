@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Detail, Fields, ListRow, Stats } from "../lib/api";
-import { STATIC, api, money } from "../lib/api";
+import { STATIC, api, minorUnits, money, toMinorInput } from "../lib/api";
 import { TopBar } from "./topbar";
 
 const FILTERS = ["ALL", "NEEDS_REVIEW", "RECOVERY", "POSTED", "RECONCILED", "REJECTED"] as const;
@@ -24,10 +24,20 @@ function Conf({ v }: { v: number | undefined }) {
   return <span className={`conf ${cls}`} title="routing confidence">{v.toFixed(2)}</span>;
 }
 
+/** One chip per discrepancy code ("low_confidence ×2"), at most two, so repeated codes do not crowd the row. */
+function reasonSummary(codes: string[]): string {
+  if (!codes.length) return "clean";
+  const n = new Map<string, number>();
+  for (const c of codes) n.set(c, (n.get(c) ?? 0) + 1);
+  const parts = [...n].map(([c, k]) => (k > 1 ? `${c} ×${k}` : c));
+  return parts.slice(0, 2).join(", ") + (parts.length > 2 ? ` +${parts.length - 2}` : "");
+}
+
 const toInput = (f: Fields, k: keyof Fields, isMoney?: boolean) => {
   const v = f[k];
   if (v === null || v === undefined) return "";
-  return isMoney ? ((v as number) / 100).toFixed(2) : String(v);
+  const d = minorUnits(f.currency);
+  return isMoney ? ((v as number) / 10 ** d).toFixed(d) : String(v);
 };
 
 export default function ReviewPage() {
@@ -40,6 +50,7 @@ export default function ReviewPage() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showText, setShowText] = useState(false);
+  const [docUrl, setDocUrl] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [l, s] = await Promise.all([api.list(), api.stats()]);
@@ -51,7 +62,10 @@ export default function ReviewPage() {
   useEffect(() => {
     void load().then((l) => {
       const want = Number(new URLSearchParams(window.location.search).get("id"));
-      const first = l.find((r) => r.id === want) ?? l.find((r) => r.status === "NEEDS_REVIEW") ?? l[0];
+      const linked = l.find((r) => r.id === want);
+      // Open on the review queue with its top row selected (or on a linked invoice).
+      if (!linked && l.some((r) => r.status === "NEEDS_REVIEW")) setFilter("NEEDS_REVIEW");
+      const first = linked ?? l.find((r) => r.status === "NEEDS_REVIEW") ?? l[0];
       if (first) setSel(first.id);
     });
   }, [load]);
@@ -63,6 +77,8 @@ export default function ReviewPage() {
     setErr(null);
     setDraft({});
     void api.detail(sel).then(setD).catch((e: Error) => setErr(e.message));
+    setDocUrl(null);
+    void api.documentUrl(sel).then(setDocUrl).catch(() => setDocUrl(null));
   }, [sel]);
 
   const shown = useMemo(() => rows.filter((r) => filter === "ALL" || r.status === filter), [rows, filter]);
@@ -93,9 +109,15 @@ export default function ReviewPage() {
   function saveEdit() {
     if (!inv || !f) return;
     const patch: Partial<Fields> = {};
-    for (const [k, v] of Object.entries(draft)) {
-      const row = FIELD_ROWS.find((r) => r.key === k)!;
-      (patch as Record<string, unknown>)[k] = v === "" ? null : row.money ? Math.round(Number(v) * 100) : v;
+    const cur = draft.currency ?? f.currency;
+    try {
+      for (const [k, v] of Object.entries(draft)) {
+        const row = FIELD_ROWS.find((r) => r.key === k)!;
+        (patch as Record<string, unknown>)[k] = row.money ? toMinorInput(v, cur) : v === "" ? null : v;
+      }
+    } catch (e) {
+      setErr((e as Error).message);
+      return;
     }
     void act(() => api.edit(inv.id, patch, inv.version));
   }
@@ -118,7 +140,7 @@ export default function ReviewPage() {
             <div key={r.id} className={`row ${sel === r.id ? "sel" : ""}`} onClick={() => setSel(r.id)} data-testid={`row-${r.id}`}>
               <div className="v">{r.vendor ?? "(vendor not read)"}</div>
               <div className="amt">{money(r.total_minor, r.currency)}</div>
-              <div className="n">#{r.invoice_number ?? "—"} · {r.reasons.slice(0, 2).join(", ") || "clean"}</div>
+              <div className="n">#{r.invoice_number ?? "—"} · {reasonSummary(r.reasons)}</div>
               <div><span className={`pill s-${r.status}`}>{r.status.replace("_", " ")}</span></div>
             </div>
           ))}
@@ -135,7 +157,7 @@ export default function ReviewPage() {
             </span>
           </div>
           <div className="view">
-            {inv && !showText && <img src={api.documentUrl(inv.id)} alt={isPdf ? "invoice (page 1 preview)" : "invoice document"} />}
+            {inv && !showText && docUrl && <img src={docUrl} alt={isPdf ? "invoice (page 1 preview)" : "invoice document"} />}
             {inv && showText && <pre>{(inv as unknown as { parsed_text?: string }).parsed_text}</pre>}
           </div>
         </div>
@@ -174,7 +196,8 @@ export default function ReviewPage() {
                   <div className="ai">
                     <div className="tag">Explanation (LLM, advisory)</div>
                     <p>{inv.explanation.explanation ?? inv.explanation.error}</p>
-                    {inv.explanation.email_body && (
+                    {inv.explanation.withheld && <div className="tag" style={{ marginTop: 10 }}>Email draft withheld: it contained numbers that are not in the findings ({(inv.explanation.ungroundedNumbers ?? []).join(", ")})</div>}
+                    {inv.explanation.email_body && !inv.explanation.withheld && (
                       <>
                         <div className="tag" style={{ marginTop: 10 }}>Vendor email draft — not sent</div>
                         <div className="email"><b>{inv.explanation.email_subject}</b>{"\n\n"}{inv.explanation.email_body}</div>
@@ -202,7 +225,7 @@ export default function ReviewPage() {
                   <tbody>
                     {f.lines.map((l, i) => (
                       <tr key={i} className={flaggedLines.has(i) ? "flagged" : ""}>
-                        <td>{l.description}</td><td className="num">{l.quantity ?? ""}</td><td className="num">{l.unitPrice ?? ""}</td><td className="num">{money(l.amountMinor, null)}</td>
+                        <td>{l.description}</td><td className="num">{l.quantity ?? ""}</td><td className="num">{l.unitPrice ?? ""}</td><td className="num">{money(l.amountMinor, f.lineCurrency ?? f.currency)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -264,7 +287,7 @@ function PostingSection({ d }: { d: Detail }) {
         {d.attempts.map((a, i) => (
           <FragmentKV key={`t${i}`} k={`attempt ${a.attempt_no}`} v={`${a.outcome ?? "in flight"}${a.http_status ? ` (${a.http_status})` : ""} · ${a.worker} · requestid ${a.request_id.slice(0, 8)}…`} />
         ))}
-        {d.posting && <FragmentKV k="QBO Bill" v={`Id ${d.posting.bill_id} · DocNumber ${d.posting.doc_number} · ${money(d.posting.total_minor, null)}${d.posting.adopted ? " · adopted after uncertain outcome" : ""}`} />}
+        {d.posting && <FragmentKV k="QBO Bill" v={`Id ${d.posting.bill_id} · DocNumber ${d.posting.doc_number} · ${money(d.posting.total_minor, d.invoice.fields.currency)}${d.posting.adopted ? " · adopted after uncertain outcome" : ""}`} />}
         {d.recovery.map((r) => (
           <FragmentKV key={`r${r.id}`} k={`recovery #${r.id}`} v={`${r.kind}${r.resolved_at ? ` · resolved: ${r.resolution} by ${r.resolved_by}` : " · OPEN"}`} />
         ))}

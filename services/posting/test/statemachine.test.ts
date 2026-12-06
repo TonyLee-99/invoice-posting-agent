@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Harness } from "../src/index.ts";
-import { CONFIDENT, checkInvariants, createHarness, drain, reconcile, seedApproved, simInvoice } from "../src/index.ts";
+import { CONFIDENT, PostingService, checkInvariants, createHarness, drain, reconcile, seedApproved, simInvoice } from "../src/index.ts";
 
 let h: Harness;
 beforeEach(async () => {
@@ -64,7 +64,10 @@ describe("state machine + outbox", () => {
     await h.svc.upsertVendor({ vendorId: "V-JP", name: "Kyoto Parts KK", aliases: [], taxId: null, qboVendorId: "77", currency: "JPY" });
     await h.svc.upsertPo({ poNumber: "PO-JP-1", vendorId: "V-JP", currency: "JPY", kind: "services", status: "open", taxRate: null, freightAllowanceMinor: 0, lines: [{ lineNo: 1, description: "Machining service", quantity: 1, unitPrice: 50_000 }] });
     const fields = { ...simInvoice(800), vendorName: "Kyoto Parts KK", poNumber: "PO-JP-1", currency: "JPY", subtotalMinor: 45_000, totalMinor: 45_000, lines: [{ description: "Machining service", quantity: 1, unitPrice: 45_000, amountMinor: 45_000 }] };
-    const r = await h.svc.ingest({ fields, confidence: CONFIDENT });
+    // The auto-approval cap is in USD: without a reference rate a JPY invoice goes to a person.
+    expect((await h.svc.ingest({ fields: { ...fields, invoiceNumber: "JP-NO-RATE", invoiceDate: "2025-01-01" }, confidence: CONFIDENT })).status).toBe("NEEDS_REVIEW");
+    const svc = new PostingService(h.db, { realmId: h.emu.realmId, fxRates: { "USD/JPY": 150 } });
+    const r = await svc.ingest({ fields, confidence: CONFIDENT });
     expect(r.status).toBe("AUTO_APPROVED");
     await drain(h, [h.worker()]);
     const p = (await h.db.query("select total_minor, currency from postings where invoice_id = $1", [r.id])).rows[0];

@@ -61,7 +61,7 @@ matching cases, 300 chaos seeds.
 | id | result | evidence |
 |---|---|---|
 | A1–A10 | PASS | `faults.test.ts` (crash before/after write, after intent/after commit, duplicate delivery, timeout after commit incl. query lag, 5xx storm, 429, 8 workers × 60 jobs, edit-before-post incl. race, edit refused while POSTING/POSTED, emulator restart without requestid memory, unresolvable unknown outcome) |
-| A11 | PASS (as scoped) | `results/chaos.json`: 300 seeds, 4,180 invoices, 2,799 remote faults + 917 worker crashes + 75 restarts; 257 non-residual seeds: 0 duplicates; 0 lost and 0 ledger/local mismatches on all 300; 43 residual-eligible seeds (classified before the run): 1 duplicate (seed 30), detected by reconciliation and voided by the runbook |
+| A11 | PASS (as scoped) | `results/chaos.json`: 300 seeds, 4,180 invoices, 3,039 remote faults + 1097 worker crashes + 75 restarts; 257 non-residual seeds: 0 duplicates; 0 lost and 0 ledger/local mismatches on all 300; 43 residual-eligible seeds (classified before the run): 2 duplicates in 1 seed (seed 100), detected by reconciliation and voided by the runbook |
 | A12 | PARTIAL | stable requestid and query-first each fail their deterministic schedule alone; fencing and the lease guard do **not** fail alone — they are redundant layers and the schedule duplicates only with both off (`ablations.test.ts`); all-off chaos violates on ≥ 20% of seeds (`results/chaos.json`) |
 | A13 | PASS | `reconcile.test.ts`: deleted, changed and orphan Bills detected, idempotent re-run, partial run on read failure, ledger == local after runbook |
 | A14 | PASS | `sigkill.test.ts`: real child worker SIGKILLed before and after the remote write; a second, independent worker process recovers; 1 Bill |
@@ -77,7 +77,7 @@ matching cases, 300 chaos seeds.
 | B6 | PARTIAL (point estimate met, not established) | 8/8 auto-approvals correct (n=8, Wilson 0.68–1.00); 0 false approvals at any threshold 0.5–0.95; n too small to establish 0.98 |
 | B7 | PARTIAL | reliability table reported; ECE/Brier and a fitted calibrator not done (heuristic score) |
 | B8 | PASS | $0.0012/invoice, LLM p50 9.3 s / p95 22.0 s (`results/cost.json`) |
-| B9 | PASS (numeric-presence check) | 10/10 drafts use only numbers present in their input (first run 4/10; INC-6) |
+| B9 | PASS (numeric-presence check) | 9/9 drafts use only numbers present in their input; 1 of 10 not re-run after the matcher fixes (first run 4/10; INC-6) |
 | C1 | PASS | `make check` green offline, `live: 0` LLM calls |
 | C2 | PASS | `.github/workflows/ci.yml` with a Postgres 16 service runs `make check`; green on GitHub Actions on every push since 2026-11-11 |
 | C3 | PASS; beyond the criterion, also run live on a sandbox company | `packages/qbo/test/qbo.test.ts`; `docs/QBO_SEMANTICS.md` rows filled from `results/qbo_live_contract.json`; `results/qbo_live_demo.json`: 10/10 posted, 1 adopted after a worker SIGKILL, 0 duplicates, 0 missing, reconciliation 10/10 — after fixing three live-only gaps (INC-14..16) |

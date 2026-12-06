@@ -34,8 +34,26 @@ describe("normalization", () => {
     expect(vendorNamesMatch("Acme Corp", "Globex Corp")).toBe(false);
   });
   it("invoice numbers", () => {
-    expect(normalizeInvoiceNumber("Invoice # IN-0042")).toBe("in0042");
+    // Leading zeros in a digit run are not significant: IN-0042 and IN-42 are the same document number.
+    expect(normalizeInvoiceNumber("Invoice # IN-0042")).toBe("in42");
     expect(normalizeInvoiceNumber("97159829")).toBe("97159829");
+  });
+});
+
+describe("invoice-number normalization keeps real characters (regressions)", () => {
+  it.each([
+    ["NOVA-12", "nova12"], ["BILLY-7", "billy7"], ["INV-001", "1"], ["INV-0001", "1"], ["INV12345", "12345"],
+    ["Invoice No. 2024-0017", "202417"], ["Bill # 88", "88"], ["NO. 12", "12"], ["VA-12", "va12"], ["A-0", "a0"],
+  ])("normalizeInvoiceNumber(%s) = %s", (raw, expected) => {
+    expect(normalizeInvoiceNumber(raw)).toBe(expected);
+  });
+});
+
+describe("minor units follow ISO 4217", () => {
+  it("3-decimal and 0-decimal currencies", () => {
+    expect(toMinor(1.234, "KWD")).toBe(1234);
+    expect(toMinor(1500, "JPY")).toBe(1500);
+    expect(toMinor(12.34, "NAD")).toBe(1234);
   });
 });
 

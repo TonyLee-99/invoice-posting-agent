@@ -232,7 +232,7 @@ describe("requestid namespace (live sandbox finding, INC-16)", () => {
 });
 
 describe("auth outage", () => {
-  it("a revoked/expired token pauses the worker; the invoice is not parked in recovery and nothing is written", async () => {
+  it("a revoked/expired token pauses the worker and raises one auth_failure item; the invoice is not parked and nothing is written", async () => {
     h = await createHarness();
     const { ids } = await seedApproved(h, 1);
     h.emu.setFaults([{ op: "query", effect: "expire_token" }, { op: "token", effect: "error500_before" }]);
@@ -241,7 +241,8 @@ describe("auth outage", () => {
     expect(r[0]!.result).toBe("retry");
     expect(w.authCircuitOpenUntil).toBeGreaterThan(Date.now());
     expect(await w.tick()).toEqual([]); // circuit open: no claims
-    expect((await h.db.query("select count(*)::int as n from recovery_queue")).rows[0].n).toBe(0);
+    // The outage is visible to a person (one open item, no invoice attached); the invoice itself is not in recovery.
+    expect((await h.db.query("select kind, invoice_id from recovery_queue")).rows).toEqual([{ kind: "auth_failure", invoice_id: null }]);
     expect((await h.db.query("select outcome from post_attempts")).rows.map((x) => x.outcome)).toEqual(["auth_failed"]);
     expect(creations()).toBe(0);
     expect((await h.svc.get(ids[0]!)).status).toBe("POSTING");

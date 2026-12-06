@@ -42,8 +42,9 @@ export function gtFields(doc: ManifestDoc): InvoiceFields {
   const freight = !g.should_flag && gap > 0.015 ? m(gap) : null;
   // Dual-currency labels give the line currency and the total in it; the document's rate is their ratio.
   const dual = g.secondary && g.total ? { lineCurrency: g.secondary[0], fxBase: g.secondary[0], exchangeRate: Math.round((Math.abs(g.total) / g.secondary[1]) * 10_000) / 10_000 } : null;
+  // Vendor name as the extractor is asked to return it (name only, no address): Katana labels append the address.
   return {
-    vendorName: g.vendor_name, vendorTaxId: g.vendor_tax_id, invoiceNumber: g.invoice_number, poNumber: null,
+    vendorName: g.vendor_name === null ? null : vendorNameOf(doc), vendorTaxId: g.vendor_tax_id, invoiceNumber: g.invoice_number, poNumber: null,
     invoiceDate: g.invoice_date, dueDate: g.due_date, currency: g.currency ?? "USD", documentType: g.document_type,
     subtotalMinor: m(g.subtotal), taxMinor: m(g.tax), freightMinor: freight, totalMinor: m(g.total),
     lines: g.lines.map((l) => ({ description: l.description, quantity: l.quantity, unitPrice: l.unit_price, amountMinor: toMinor(l.amount, dual?.lineCurrency ?? cur) })),
@@ -74,7 +75,20 @@ export function expectedV1(doc: ManifestDoc, p: ProcCase): ProcCase["expected"] 
   return unsupported || p.scenario === "duplicate" ? "reject" : doc.gt.should_flag ? "review" : ["clean", "price_within_tolerance", "partial_receipts"].includes(p.scenario) ? "clean" : "review";
 }
 
-export function procurementFor(doc: ManifestDoc): ProcCase {
+/**
+ * The PO reference printed on the document ("PO #: PO-RB-00441", "PO Number: P938603", "Order No: ORD-2698"), read
+ * from the parsed text by a fixed pattern, independent of the LLM. The first one wins on documents that print several.
+ */
+export function printedPoReference(text: string): string | null {
+  const m = /\b(?:P\.?\s?O\.?|Purchase\s+Order|Order)\s*(?:(?:No\.?|Number|Ref\.?|#)\s*:?|:)\s*((?=[A-Z0-9\-/]*\d)[A-Z0-9][A-Z0-9\-/]{2,})/i.exec(text);
+  return m ? m[1]! : null;
+}
+
+/**
+ * `text` (parsed document text): when the document prints a PO reference, the Simulated PO is filed under that
+ * number, as it would be in the buyer's ERP; otherwise it gets a generated number and matching falls back to the vendor.
+ */
+export function procurementFor(doc: ManifestDoc, text?: string): ProcCase {
   const goods = doc.source === "katana"; // Katana rows carry qty + unit price -> 3-way; IPP -> amount-based 2-way
   const r = h(`proc-v1:${doc.docId}`);
   const pool: Scenario[] = goods
@@ -89,7 +103,7 @@ export function procurementFor(doc: ManifestDoc): ProcCase {
   const poCur = g.secondary ? g.secondary[0] : cur;
   const vendorId = `V-${createHash("sha256").update(vendorNameOf(doc)).digest("hex").slice(0, 8)}`;
   const vendor: Vendor = { vendorId, name: vendorNameOf(doc), aliases: [], taxId: g.vendor_tax_id, qboVendorId: String(1000 + Math.floor(h(vendorId) * 9000)), currency: cur };
-  const poNumber = `PO-${doc.docId.replace(/[^a-z0-9]/gi, "").slice(-10).toUpperCase()}`;
+  const poNumber = (text ? printedPoReference(text) : null) ?? `PO-${doc.docId.replace(/[^a-z0-9]/gi, "").slice(-10).toUpperCase()}`;
   const taxRate = g.tax && g.subtotal ? Math.round((Math.abs(g.tax) / Math.abs(g.subtotal)) * 10000) / 10000 : null;
   const lines = (g.lines.length ? g.lines : [{ description: "Invoice total", quantity: 1, unit_price: Math.abs(g.subtotal ?? g.total ?? 0), amount: Math.abs(g.subtotal ?? g.total ?? 0) }]).map((l, i) => {
     const qty = goods ? (l.quantity ?? 1) : 1;

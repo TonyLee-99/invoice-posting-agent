@@ -17,12 +17,19 @@ export function normalizeVendorName(name: string | null | undefined): string {
     .join(" ");
 }
 
-/** "Invoice # IN-0042 " -> "in0042". */
+/**
+ * "Invoice # IN-0042 " -> "in42". A label ("invoice", "inv", "bill", "no", "nr", "number", "credit note") is removed
+ * only as a whole word followed by a separator or a digit, so "NOVA-12" keeps its letters. Leading zeros of a digit
+ * run are not significant ("INV-001" and "INV-0001" are one number); separators are dropped.
+ */
 export function normalizeInvoiceNumber(raw: string | null | undefined): string {
   if (!raw) return "";
-  return raw
-    .toLowerCase()
-    .replace(/^\s*(tax\s+)?(invoice|inv|bill|credit\s+note|no|number|nr|#|:|\.|\s)+/i, "")
+  let s = raw.toLowerCase().trim();
+  const label = /^(?:tax\s+)?(?:invoice|inv|bill|credit\s+note|number|no|nr)(?=[\s#:.\-_/]|\d|$)[\s#:.\-_/]*/;
+  for (let i = 0; i < 3 && label.test(s); i++) s = s.replace(label, "");
+  return s
+    .replace(/^[\s#:.]+/, "")
+    .replace(/(^|\D)0+(?=\d)/g, "$1")
     .replace(/[\s#:\-_/.]/g, "");
 }
 
@@ -36,11 +43,19 @@ export function tokenSimilarity(a: string, b: string): number {
   return inter / Math.min(ta.size, tb.size) * (2 * inter / (ta.size + tb.size)) ** 0.5;
 }
 
+/**
+ * Vendor names refer to the same vendor: equal after normalization, near-equal token sets, or one name's tokens all
+ * contained in the other's when the contained name has at least two tokens ("Nordhafen Workshop" vs "Nordhafen Workshop
+ * Supplies"). Whole tokens only: "AB Ltd" does not match "Fabrikam Inc", and a one-word name does not capture longer names.
+ */
 export function vendorNamesMatch(a: string | null | undefined, b: string | null | undefined): boolean {
   const na = normalizeVendorName(a);
   const nb = normalizeVendorName(b);
   if (!na || !nb) return false;
-  if (na === nb || na.includes(nb) || nb.includes(na)) return true;
+  if (na === nb) return true;
+  const ta = new Set(na.split(" ")), tb = new Set(nb.split(" "));
+  const [small, big] = ta.size <= tb.size ? [ta, tb] : [tb, ta];
+  if (small.size >= 2 && [...small].every((t) => big.has(t))) return true;
   return tokenSimilarity(na, nb) >= 0.85;
 }
 

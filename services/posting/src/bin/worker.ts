@@ -23,8 +23,21 @@ const worker = new OutboxWorker(db, qboFromEnv(db), {
 
 let stopping = false;
 process.on("SIGTERM", () => (stopping = true));
+process.on("SIGINT", () => (stopping = true));
+const idleMs = Number(process.env.WORKER_IDLE_MS ?? 500);
+let failures = 0;
 while (!stopping) {
-  const done = await worker.tick();
-  if (done.length === 0) await new Promise((r) => setTimeout(r, Number(process.env.WORKER_IDLE_MS ?? 500)));
+  try {
+    const done = await worker.tick();
+    failures = 0;
+    if (done.length === 0) await new Promise((r) => setTimeout(r, idleMs));
+  } catch (e) {
+    // A database blip or a bug in one job must not kill the process; the claimed job's lease expires and it is
+    // picked up again. Back off so a persistent failure does not spin.
+    failures++;
+    const delay = Math.min(30_000, idleMs * 2 ** Math.min(failures, 6));
+    process.stderr.write(JSON.stringify({ level: "error", msg: "worker tick failed", worker: worker.id, failures, delayMs: delay, error: (e as Error).message }) + "\n");
+    await new Promise((r) => setTimeout(r, delay));
+  }
 }
 await db.end();
