@@ -78,7 +78,7 @@ export async function createHarness(opts: { emulator?: EmulatorOptions; requestT
       const tk = emu.issueTokens();
       await store.swap({ accessToken: tk.accessToken, refreshToken: tk.refreshToken, accessExpiresAt: Date.now() + 3_600_000, refreshExpiresAt: Date.now() + 8e9, realmId: emu.realmId }, 0);
       h.qbo = mkClient();
-      await db.query("delete from purchase_orders where po_number <> 'PO-SIM-1'");
+      await db.query("delete from goods_receipts; delete from purchase_orders where po_number <> 'PO-SIM-1'");
     },
     close: async () => {
       await emu.stop();
