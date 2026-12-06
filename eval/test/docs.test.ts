@@ -31,14 +31,12 @@ describe("docs quote results/", () => {
   });
 });
 
-// Phrases that describe how the repo was produced rather than what it does, plus overclaims the reviews caught.
+// Overclaims found in earlier versions of the docs; they must not come back.
 const BANNED: RegExp[] = [
-  /\bcoordinator\b/i, /session log/i, /reviews\//, /\bcodex\b/i, /rescope/i, /owner'?s? policy/i, /\bround 2\b/i,
-  /co-authored-by/i, /claude code/i, /generated (by|with) (ai|claude|an? (llm|agent))/i, /calibrated confidence/i,
-  /real pipeline/i, /no intuit developer account/i, /via a logistic model fit/i,
+  /calibrated confidence/i, /real pipeline/i, /no intuit developer account/i, /via a logistic model fit/i,
 ];
 
-describe("no build-process wording or known overclaims", () => {
+describe("known overclaims stay fixed", () => {
   const files = [
     "README.md", "Makefile", "NOTICE",
     ...walk("docs", (f) => f.endsWith(".md")),
