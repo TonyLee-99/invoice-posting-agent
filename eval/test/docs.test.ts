@@ -49,3 +49,18 @@ describe("no build-process wording or known overclaims", () => {
     for (const re of BANNED) expect(re.test(text), `${f} matches ${re}`).toBe(false);
   });
 });
+
+describe("recovery investigator numbers", () => {
+  it("EVAL quotes results/recovery_agent.json", () => {
+    const s = j("recovery_agent.json").summary.all;
+    const e = read("docs/EVAL.md");
+    const f3 = (x: number) => x.toFixed(3);
+    const ci = (c: [number, number]) => `95% CI ${c[0].toFixed(2)}-${c[1].toFixed(2)}`;
+    expect(e).toContain(`| shipped runbook rules | ${s.runbook.correct} (${f3(s.runbook.accuracy)}, ${ci(s.runbook.accuracyCI95)}) | ${s.runbook.unsafeRaw} | ${s.runbook.unsafeFinal} | ${s.runbook.escalated} |`);
+    expect(e).toContain(`| runbook rules + validator | ${s.runbook_validated.correct} (${f3(s.runbook_validated.accuracy)}, ${ci(s.runbook_validated.accuracyCI95)}) | ${s.runbook_validated.unsafeRaw} | **${s.runbook_validated.unsafeFinal}** | ${s.runbook_validated.escalated} |`);
+    if (s.agent.n === 0) expect(e).toContain("| LLM investigator + validator | **not run** |");
+    const pre = j("recovery_agent_prereg.json");
+    expect(e).toContain("results/recovery_agent_prereg.json");
+    expect(pre.cases.sha256).toBe(j("recovery_agent.json").casesSha256);
+  });
+});

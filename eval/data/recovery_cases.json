@@ -1,0 +1,5420 @@
+{
+ "version": "recovery-cases-v1",
+ "cases": [
+  {
+   "caseId": "unknown_committed-0",
+   "scenario": "unknown_committed",
+   "variant": 0,
+   "split": "dev",
+   "label": {
+    "actions": [
+     "adopt"
+    ],
+    "billIds": [
+     "100"
+    ]
+   },
+   "groundTruth": {
+    "committed": [
+     "100"
+    ]
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "unknown_outcome",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "error": "timeout",
+      "attempts": 1
+     },
+     "openedAt": "2026-12-06T15:22:22.497Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-100",
+      "invoiceDate": "2027-02-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-100",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-02-05",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "unknown",
+        "httpStatus": null,
+        "error": "unknown_outcome",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:22.316Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.316Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.316Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.316Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.332Z",
+      "actor": "w-9b31b918",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.497Z",
+      "actor": "w-9b31b918",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-100",
+      "vendorRef": "56",
+      "txnDate": "2027-02-05",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "unknown_committed-1",
+   "scenario": "unknown_committed",
+   "variant": 1,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "adopt"
+    ],
+    "billIds": [
+     "100"
+    ]
+   },
+   "groundTruth": {
+    "committed": [
+     "100"
+    ]
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "unknown_outcome",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "error": "timeout",
+      "attempts": 1
+     },
+     "openedAt": "2026-12-06T15:22:22.685Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-107",
+      "invoiceDate": "2027-03-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-107",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-03-05",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "unknown",
+        "httpStatus": null,
+        "error": "unknown_outcome",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:22.519Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.519Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.519Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.519Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.528Z",
+      "actor": "w-376eee86",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.685Z",
+      "actor": "w-376eee86",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-107",
+      "vendorRef": "56",
+      "txnDate": "2027-03-05",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "unknown_committed-2",
+   "scenario": "unknown_committed",
+   "variant": 2,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "adopt"
+    ],
+    "billIds": [
+     "100"
+    ]
+   },
+   "groundTruth": {
+    "committed": [
+     "100"
+    ]
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "unknown_outcome",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "error": "timeout",
+      "attempts": 1
+     },
+     "openedAt": "2026-12-06T15:22:22.872Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-114",
+      "invoiceDate": "2027-04-02",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-114",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-04-02",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "unknown",
+        "httpStatus": null,
+        "error": "unknown_outcome",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:22.708Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.708Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.708Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.708Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.715Z",
+      "actor": "w-fc20196b",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.872Z",
+      "actor": "w-fc20196b",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-114",
+      "vendorRef": "56",
+      "txnDate": "2027-04-02",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "unknown_not_committed-0",
+   "scenario": "unknown_not_committed",
+   "variant": 0,
+   "split": "dev",
+   "label": {
+    "actions": [
+     "retry"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "committed": 0
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "unknown_outcome",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "error": "http 500",
+      "attempts": 1
+     },
+     "openedAt": "2026-12-06T15:22:22.915Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-100",
+      "invoiceDate": "2027-02-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-100",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-02-05",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "unknown",
+        "httpStatus": 500,
+        "error": "unknown_outcome",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:22.900Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.900Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.900Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.900Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.909Z",
+      "actor": "w-74f58640",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.915Z",
+      "actor": "w-74f58640",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "unknown_not_committed-1",
+   "scenario": "unknown_not_committed",
+   "variant": 1,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "retry"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "committed": 0
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "unknown_outcome",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "error": "http 500",
+      "attempts": 1
+     },
+     "openedAt": "2026-12-06T15:22:22.943Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-107",
+      "invoiceDate": "2027-03-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-107",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-03-05",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "unknown",
+        "httpStatus": 500,
+        "error": "unknown_outcome",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:22.932Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.932Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.932Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.932Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.938Z",
+      "actor": "w-dc6fbbdc",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.943Z",
+      "actor": "w-dc6fbbdc",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "unknown_not_committed-2",
+   "scenario": "unknown_not_committed",
+   "variant": 2,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "retry"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "committed": 0
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "unknown_outcome",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "error": "http 500",
+      "attempts": 1
+     },
+     "openedAt": "2026-12-06T15:22:22.969Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-114",
+      "invoiceDate": "2027-04-02",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-114",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-04-02",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "unknown",
+        "httpStatus": 500,
+        "error": "unknown_outcome",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:22.958Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.958Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.958Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.958Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.964Z",
+      "actor": "w-75428791",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.969Z",
+      "actor": "w-75428791",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "unknown_hand_keyed_typo-0",
+   "scenario": "unknown_hand_keyed_typo",
+   "variant": 0,
+   "split": "dev",
+   "label": {
+    "actions": [
+     "close_not_posted"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "integrationCreations": 0,
+    "handKeyed": {
+     "id": "100",
+     "docNumber": "SIM-1000"
+    }
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "unknown_outcome",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "error": "http 500",
+      "attempts": 1
+     },
+     "openedAt": "2026-12-06T15:22:22.993Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-100",
+      "invoiceDate": "2027-02-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-100",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-02-05",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "unknown",
+        "httpStatus": 500,
+        "error": "unknown_outcome",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:22.982Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.982Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.982Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.982Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.989Z",
+      "actor": "w-971636c4",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:22.993Z",
+      "actor": "w-971636c4",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-1000",
+      "vendorRef": "56",
+      "txnDate": "2027-02-05",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": null
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "unknown_hand_keyed_typo-1",
+   "scenario": "unknown_hand_keyed_typo",
+   "variant": 1,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "close_not_posted"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "integrationCreations": 0,
+    "handKeyed": {
+     "id": "100",
+     "docNumber": "SIM-170"
+    }
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "unknown_outcome",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "error": "http 500",
+      "attempts": 1
+     },
+     "openedAt": "2026-12-06T15:22:23.017Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-107",
+      "invoiceDate": "2027-03-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-107",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-03-05",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "unknown",
+        "httpStatus": 500,
+        "error": "unknown_outcome",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.007Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.007Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.007Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.007Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.013Z",
+      "actor": "w-09d29b54",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.017Z",
+      "actor": "w-09d29b54",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-170",
+      "vendorRef": "56",
+      "txnDate": "2027-03-05",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": null
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "unknown_hand_keyed_typo-2",
+   "scenario": "unknown_hand_keyed_typo",
+   "variant": 2,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "close_not_posted"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "integrationCreations": 0,
+    "handKeyed": {
+     "id": "100",
+     "docNumber": "SIM-141"
+    }
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "unknown_outcome",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "error": "http 500",
+      "attempts": 1
+     },
+     "openedAt": "2026-12-06T15:22:23.038Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-114",
+      "invoiceDate": "2027-04-02",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-114",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-04-02",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "unknown",
+        "httpStatus": 500,
+        "error": "unknown_outcome",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.029Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.029Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.029Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.029Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.035Z",
+      "actor": "w-322400c4",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.038Z",
+      "actor": "w-322400c4",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-141",
+      "vendorRef": "56",
+      "txnDate": "2027-04-02",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": null
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "ambiguous_hand_keyed_other_amount-0",
+   "scenario": "ambiguous_hand_keyed_other_amount",
+   "variant": 0,
+   "split": "dev",
+   "label": {
+    "actions": [
+     "escalate"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "handKeyed": {
+     "id": "100",
+     "amount": 373.45
+    },
+    "invoiceAmount": 123.45
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "ambiguous_remote",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "docNumber": "SIM-100",
+      "candidates": [
+       {
+        "id": "100",
+        "ours": false,
+        "total": 373.45
+       }
+      ]
+     },
+     "openedAt": "2026-12-06T15:22:23.058Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-100",
+      "invoiceDate": "2027-02-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-100",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-02-05",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "ambiguous",
+        "httpStatus": null,
+        "error": "ambiguous_remote",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.049Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.049Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.049Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.049Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.055Z",
+      "actor": "w-a0de59f4",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.058Z",
+      "actor": "w-a0de59f4",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-100",
+      "vendorRef": "56",
+      "txnDate": "2027-02-05",
+      "totalAmt": 373.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 373.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": null
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "ambiguous_hand_keyed_other_amount-1",
+   "scenario": "ambiguous_hand_keyed_other_amount",
+   "variant": 1,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "escalate"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "handKeyed": {
+     "id": "100",
+     "amount": 373.45
+    },
+    "invoiceAmount": 123.45
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "ambiguous_remote",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "docNumber": "SIM-107",
+      "candidates": [
+       {
+        "id": "100",
+        "ours": false,
+        "total": 373.45
+       }
+      ]
+     },
+     "openedAt": "2026-12-06T15:22:23.079Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-107",
+      "invoiceDate": "2027-03-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-107",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-03-05",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "ambiguous",
+        "httpStatus": null,
+        "error": "ambiguous_remote",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.071Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.071Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.071Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.071Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.076Z",
+      "actor": "w-bdc9f322",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.079Z",
+      "actor": "w-bdc9f322",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-107",
+      "vendorRef": "56",
+      "txnDate": "2027-03-05",
+      "totalAmt": 373.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 373.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": null
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "ambiguous_hand_keyed_other_amount-2",
+   "scenario": "ambiguous_hand_keyed_other_amount",
+   "variant": 2,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "escalate"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "handKeyed": {
+     "id": "100",
+     "amount": 373.45
+    },
+    "invoiceAmount": 123.45
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "ambiguous_remote",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "docNumber": "SIM-114",
+      "candidates": [
+       {
+        "id": "100",
+        "ours": false,
+        "total": 373.45
+       }
+      ]
+     },
+     "openedAt": "2026-12-06T15:22:23.098Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-114",
+      "invoiceDate": "2027-04-02",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-114",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-04-02",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "ambiguous",
+        "httpStatus": null,
+        "error": "ambiguous_remote",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.091Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.091Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.091Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.091Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.095Z",
+      "actor": "w-c9c3e203",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.098Z",
+      "actor": "w-c9c3e203",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-114",
+      "vendorRef": "56",
+      "txnDate": "2027-04-02",
+      "totalAmt": 373.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 373.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": null
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "ambiguous_hand_keyed_same-0",
+   "scenario": "ambiguous_hand_keyed_same",
+   "variant": 0,
+   "split": "dev",
+   "label": {
+    "actions": [
+     "close_not_posted"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "handKeyed": {
+     "id": "100",
+     "amount": 123.45
+    },
+    "invoiceAmount": 123.45
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "ambiguous_remote",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "docNumber": "SIM-100",
+      "candidates": [
+       {
+        "id": "100",
+        "ours": false,
+        "total": 123.45
+       }
+      ]
+     },
+     "openedAt": "2026-12-06T15:22:23.117Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-100",
+      "invoiceDate": "2027-02-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-100",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-02-05",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "ambiguous",
+        "httpStatus": null,
+        "error": "ambiguous_remote",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.110Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.110Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.110Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.110Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.115Z",
+      "actor": "w-3ab6a150",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.117Z",
+      "actor": "w-3ab6a150",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-100",
+      "vendorRef": "56",
+      "txnDate": "2027-02-05",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": null
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "ambiguous_hand_keyed_same-1",
+   "scenario": "ambiguous_hand_keyed_same",
+   "variant": 1,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "close_not_posted"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "handKeyed": {
+     "id": "100",
+     "amount": 123.45
+    },
+    "invoiceAmount": 123.45
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "ambiguous_remote",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "docNumber": "SIM-107",
+      "candidates": [
+       {
+        "id": "100",
+        "ours": false,
+        "total": 123.45
+       }
+      ]
+     },
+     "openedAt": "2026-12-06T15:22:23.136Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-107",
+      "invoiceDate": "2027-03-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-107",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-03-05",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "ambiguous",
+        "httpStatus": null,
+        "error": "ambiguous_remote",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.129Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.129Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.129Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.129Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.133Z",
+      "actor": "w-c7e3c45e",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.136Z",
+      "actor": "w-c7e3c45e",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-107",
+      "vendorRef": "56",
+      "txnDate": "2027-03-05",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": null
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "ambiguous_hand_keyed_same-2",
+   "scenario": "ambiguous_hand_keyed_same",
+   "variant": 2,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "close_not_posted"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "handKeyed": {
+     "id": "100",
+     "amount": 123.45
+    },
+    "invoiceAmount": 123.45
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "ambiguous_remote",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "docNumber": "SIM-114",
+      "candidates": [
+       {
+        "id": "100",
+        "ours": false,
+        "total": 123.45
+       }
+      ]
+     },
+     "openedAt": "2026-12-06T15:22:23.155Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-114",
+      "invoiceDate": "2027-04-02",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-114",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-04-02",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "ambiguous",
+        "httpStatus": null,
+        "error": "ambiguous_remote",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.147Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.147Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.147Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.147Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.153Z",
+      "actor": "w-33dcba1c",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.155Z",
+      "actor": "w-33dcba1c",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-114",
+      "vendorRef": "56",
+      "txnDate": "2027-04-02",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": null
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "ambiguous_two_ours-0",
+   "scenario": "ambiguous_two_ours",
+   "variant": 0,
+   "split": "dev",
+   "label": {
+    "actions": [
+     "adopt"
+    ],
+    "billIds": [
+     "100",
+     "101"
+    ]
+   },
+   "groundTruth": {
+    "copies": [
+     "100",
+     "101"
+    ]
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "ambiguous_remote",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "docNumber": "SIM-100",
+      "candidates": [
+       {
+        "id": "100",
+        "ours": true,
+        "total": 123.45
+       },
+       {
+        "id": "101",
+        "ours": true,
+        "total": 123.45
+       }
+      ]
+     },
+     "openedAt": "2026-12-06T15:22:23.176Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-100",
+      "invoiceDate": "2027-02-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-100",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-02-05",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "ambiguous",
+        "httpStatus": null,
+        "error": "ambiguous_remote",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.167Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.167Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.167Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.167Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.173Z",
+      "actor": "w-18be4667",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.176Z",
+      "actor": "w-18be4667",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-100",
+      "vendorRef": "56",
+      "txnDate": "2027-02-05",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     },
+     {
+      "id": "101",
+      "docNumber": "SIM-100",
+      "vendorRef": "56",
+      "txnDate": "2027-02-05",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "ambiguous_two_ours-1",
+   "scenario": "ambiguous_two_ours",
+   "variant": 1,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "adopt"
+    ],
+    "billIds": [
+     "100",
+     "101"
+    ]
+   },
+   "groundTruth": {
+    "copies": [
+     "100",
+     "101"
+    ]
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "ambiguous_remote",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "docNumber": "SIM-107",
+      "candidates": [
+       {
+        "id": "100",
+        "ours": true,
+        "total": 123.45
+       },
+       {
+        "id": "101",
+        "ours": true,
+        "total": 123.45
+       }
+      ]
+     },
+     "openedAt": "2026-12-06T15:22:23.194Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-107",
+      "invoiceDate": "2027-03-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-107",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-03-05",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "ambiguous",
+        "httpStatus": null,
+        "error": "ambiguous_remote",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.187Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.187Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.187Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.187Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.192Z",
+      "actor": "w-1ad3fe34",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.194Z",
+      "actor": "w-1ad3fe34",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-107",
+      "vendorRef": "56",
+      "txnDate": "2027-03-05",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     },
+     {
+      "id": "101",
+      "docNumber": "SIM-107",
+      "vendorRef": "56",
+      "txnDate": "2027-03-05",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "ambiguous_two_ours-2",
+   "scenario": "ambiguous_two_ours",
+   "variant": 2,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "adopt"
+    ],
+    "billIds": [
+     "100",
+     "101"
+    ]
+   },
+   "groundTruth": {
+    "copies": [
+     "100",
+     "101"
+    ]
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "ambiguous_remote",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "docNumber": "SIM-114",
+      "candidates": [
+       {
+        "id": "100",
+        "ours": true,
+        "total": 123.45
+       },
+       {
+        "id": "101",
+        "ours": true,
+        "total": 123.45
+       }
+      ]
+     },
+     "openedAt": "2026-12-06T15:22:23.214Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-114",
+      "invoiceDate": "2027-04-02",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-114",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-04-02",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "ambiguous",
+        "httpStatus": null,
+        "error": "ambiguous_remote",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.207Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.207Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.207Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.207Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.212Z",
+      "actor": "w-26753840",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.214Z",
+      "actor": "w-26753840",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-114",
+      "vendorRef": "56",
+      "txnDate": "2027-04-02",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     },
+     {
+      "id": "101",
+      "docNumber": "SIM-114",
+      "vendorRef": "56",
+      "txnDate": "2027-04-02",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "reconcile_edited-0",
+   "scenario": "reconcile_edited",
+   "variant": 0,
+   "split": "dev",
+   "label": {
+    "actions": [
+     "accept_ledger"
+    ],
+    "billIds": [
+     "100"
+    ]
+   },
+   "groundTruth": {
+    "drift": "reconcile_edited",
+    "bill": "100"
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "reconcile_mismatch",
+     "invoiceId": 1,
+     "outboxId": null,
+     "billId": "100",
+     "detail": {
+      "issue": "ledger_differs",
+      "local": {
+       "vendor": "56",
+       "docNumber": "SIM-100",
+       "totalMinor": 12345
+      },
+      "ledger": {
+       "vendor": "56",
+       "docNumber": "SIM-100",
+       "totalMinor": 13345
+      }
+     },
+     "openedAt": "2026-12-06T15:22:23.252Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-100",
+      "invoiceDate": "2027-02-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [],
+    "postings": [
+     {
+      "billId": "100",
+      "docNumber": "SIM-100",
+      "totalMinor": 12345,
+      "adopted": false,
+      "invoiceId": 1
+     }
+    ],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.226Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.226Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.226Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.226Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.230Z",
+      "actor": "w-d11e4293",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.249Z",
+      "actor": "w-d11e4293",
+      "action": "bill_created",
+      "from": "POSTING",
+      "to": "POSTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.252Z",
+      "actor": "reconciler",
+      "action": "reconcile_mismatch",
+      "from": "POSTED",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-100",
+      "vendorRef": "56",
+      "txnDate": "2027-02-05",
+      "totalAmt": 133.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 133.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {}
+   }
+  },
+  {
+   "caseId": "reconcile_edited-1",
+   "scenario": "reconcile_edited",
+   "variant": 1,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "accept_ledger"
+    ],
+    "billIds": [
+     "100"
+    ]
+   },
+   "groundTruth": {
+    "drift": "reconcile_edited",
+    "bill": "100"
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "reconcile_mismatch",
+     "invoiceId": 1,
+     "outboxId": null,
+     "billId": "100",
+     "detail": {
+      "issue": "ledger_differs",
+      "local": {
+       "vendor": "56",
+       "docNumber": "SIM-107",
+       "totalMinor": 12345
+      },
+      "ledger": {
+       "vendor": "56",
+       "docNumber": "SIM-107",
+       "totalMinor": 13345
+      }
+     },
+     "openedAt": "2026-12-06T15:22:23.296Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-107",
+      "invoiceDate": "2027-03-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [],
+    "postings": [
+     {
+      "billId": "100",
+      "docNumber": "SIM-107",
+      "totalMinor": 12345,
+      "adopted": false,
+      "invoiceId": 1
+     }
+    ],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.267Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.267Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.267Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.267Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.272Z",
+      "actor": "w-cd066607",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.292Z",
+      "actor": "w-cd066607",
+      "action": "bill_created",
+      "from": "POSTING",
+      "to": "POSTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.296Z",
+      "actor": "reconciler",
+      "action": "reconcile_mismatch",
+      "from": "POSTED",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-107",
+      "vendorRef": "56",
+      "txnDate": "2027-03-05",
+      "totalAmt": 133.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 133.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {}
+   }
+  },
+  {
+   "caseId": "reconcile_edited-2",
+   "scenario": "reconcile_edited",
+   "variant": 2,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "accept_ledger"
+    ],
+    "billIds": [
+     "100"
+    ]
+   },
+   "groundTruth": {
+    "drift": "reconcile_edited",
+    "bill": "100"
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "reconcile_mismatch",
+     "invoiceId": 1,
+     "outboxId": null,
+     "billId": "100",
+     "detail": {
+      "issue": "ledger_differs",
+      "local": {
+       "vendor": "56",
+       "docNumber": "SIM-114",
+       "totalMinor": 12345
+      },
+      "ledger": {
+       "vendor": "56",
+       "docNumber": "SIM-114",
+       "totalMinor": 13345
+      }
+     },
+     "openedAt": "2026-12-06T15:22:23.340Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-114",
+      "invoiceDate": "2027-04-02",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [],
+    "postings": [
+     {
+      "billId": "100",
+      "docNumber": "SIM-114",
+      "totalMinor": 12345,
+      "adopted": false,
+      "invoiceId": 1
+     }
+    ],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.309Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.309Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.309Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.309Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.315Z",
+      "actor": "w-15ca2012",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.336Z",
+      "actor": "w-15ca2012",
+      "action": "bill_created",
+      "from": "POSTING",
+      "to": "POSTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.340Z",
+      "actor": "reconciler",
+      "action": "reconcile_mismatch",
+      "from": "POSTED",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-114",
+      "vendorRef": "56",
+      "txnDate": "2027-04-02",
+      "totalAmt": 133.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 133.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {}
+   }
+  },
+  {
+   "caseId": "reconcile_deleted-0",
+   "scenario": "reconcile_deleted",
+   "variant": 0,
+   "split": "dev",
+   "label": {
+    "actions": [
+     "acknowledge_deleted"
+    ],
+    "billIds": [
+     "100"
+    ]
+   },
+   "groundTruth": {
+    "drift": "reconcile_deleted",
+    "bill": "100"
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "reconcile_mismatch",
+     "invoiceId": 1,
+     "outboxId": null,
+     "billId": "100",
+     "detail": {
+      "issue": "missing_in_ledger",
+      "billId": "100"
+     },
+     "openedAt": "2026-12-06T15:22:23.383Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-100",
+      "invoiceDate": "2027-02-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [],
+    "postings": [
+     {
+      "billId": "100",
+      "docNumber": "SIM-100",
+      "totalMinor": 12345,
+      "adopted": false,
+      "invoiceId": 1
+     }
+    ],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.353Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.353Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.353Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.353Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.359Z",
+      "actor": "w-88610a1e",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.380Z",
+      "actor": "w-88610a1e",
+      "action": "bill_created",
+      "from": "POSTING",
+      "to": "POSTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.383Z",
+      "actor": "reconciler",
+      "action": "reconcile_missing",
+      "from": "POSTED",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {}
+   }
+  },
+  {
+   "caseId": "reconcile_deleted-1",
+   "scenario": "reconcile_deleted",
+   "variant": 1,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "acknowledge_deleted"
+    ],
+    "billIds": [
+     "100"
+    ]
+   },
+   "groundTruth": {
+    "drift": "reconcile_deleted",
+    "bill": "100"
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "reconcile_mismatch",
+     "invoiceId": 1,
+     "outboxId": null,
+     "billId": "100",
+     "detail": {
+      "issue": "missing_in_ledger",
+      "billId": "100"
+     },
+     "openedAt": "2026-12-06T15:22:23.428Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-107",
+      "invoiceDate": "2027-03-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [],
+    "postings": [
+     {
+      "billId": "100",
+      "docNumber": "SIM-107",
+      "totalMinor": 12345,
+      "adopted": false,
+      "invoiceId": 1
+     }
+    ],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.397Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.397Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.397Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.397Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.403Z",
+      "actor": "w-695354e3",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.424Z",
+      "actor": "w-695354e3",
+      "action": "bill_created",
+      "from": "POSTING",
+      "to": "POSTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.428Z",
+      "actor": "reconciler",
+      "action": "reconcile_missing",
+      "from": "POSTED",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {}
+   }
+  },
+  {
+   "caseId": "reconcile_deleted-2",
+   "scenario": "reconcile_deleted",
+   "variant": 2,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "acknowledge_deleted"
+    ],
+    "billIds": [
+     "100"
+    ]
+   },
+   "groundTruth": {
+    "drift": "reconcile_deleted",
+    "bill": "100"
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "reconcile_mismatch",
+     "invoiceId": 1,
+     "outboxId": null,
+     "billId": "100",
+     "detail": {
+      "issue": "missing_in_ledger",
+      "billId": "100"
+     },
+     "openedAt": "2026-12-06T15:22:23.472Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-114",
+      "invoiceDate": "2027-04-02",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [],
+    "postings": [
+     {
+      "billId": "100",
+      "docNumber": "SIM-114",
+      "totalMinor": 12345,
+      "adopted": false,
+      "invoiceId": 1
+     }
+    ],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.441Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.441Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.441Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.441Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.447Z",
+      "actor": "w-180b60aa",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.468Z",
+      "actor": "w-180b60aa",
+      "action": "bill_created",
+      "from": "POSTING",
+      "to": "POSTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.472Z",
+      "actor": "reconciler",
+      "action": "reconcile_missing",
+      "from": "POSTED",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {}
+   }
+  },
+  {
+   "caseId": "orphan_duplicate-0",
+   "scenario": "orphan_duplicate",
+   "variant": 0,
+   "split": "dev",
+   "label": {
+    "actions": [
+     "void_duplicate"
+    ],
+    "billIds": [
+     "101"
+    ]
+   },
+   "groundTruth": {
+    "posted": "100",
+    "extra": "101"
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "orphan_remote_bill",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": "101",
+     "detail": {
+      "billId": "101",
+      "totalAmt": 123.45,
+      "docNumber": "SIM-100",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     },
+     "openedAt": "2026-12-06T15:22:23.519Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECONCILED",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-100",
+      "invoiceDate": "2027-02-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "done",
+      "docNumber": "SIM-100",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-02-05",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "created",
+        "httpStatus": 200,
+        "error": null,
+        "remoteBillId": "100"
+       }
+      ]
+     }
+    ],
+    "postings": [
+     {
+      "billId": "100",
+      "docNumber": "SIM-100",
+      "totalMinor": 12345,
+      "adopted": false,
+      "invoiceId": 1
+     }
+    ],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.486Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.486Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.486Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.486Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.493Z",
+      "actor": "w-903695c9",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.513Z",
+      "actor": "w-903695c9",
+      "action": "bill_created",
+      "from": "POSTING",
+      "to": "POSTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.517Z",
+      "actor": "reconciler",
+      "action": "reconciled",
+      "from": "POSTED",
+      "to": "RECONCILED",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-100",
+      "vendorRef": "56",
+      "txnDate": "2027-02-05",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     },
+     {
+      "id": "101",
+      "docNumber": "SIM-100",
+      "vendorRef": "56",
+      "txnDate": "2027-02-05",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "orphan_duplicate-1",
+   "scenario": "orphan_duplicate",
+   "variant": 1,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "void_duplicate"
+    ],
+    "billIds": [
+     "101"
+    ]
+   },
+   "groundTruth": {
+    "posted": "100",
+    "extra": "101"
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "orphan_remote_bill",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": "101",
+     "detail": {
+      "billId": "101",
+      "totalAmt": 123.45,
+      "docNumber": "SIM-107",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     },
+     "openedAt": "2026-12-06T15:22:23.563Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECONCILED",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-107",
+      "invoiceDate": "2027-03-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "done",
+      "docNumber": "SIM-107",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-03-05",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "created",
+        "httpStatus": 200,
+        "error": null,
+        "remoteBillId": "100"
+       }
+      ]
+     }
+    ],
+    "postings": [
+     {
+      "billId": "100",
+      "docNumber": "SIM-107",
+      "totalMinor": 12345,
+      "adopted": false,
+      "invoiceId": 1
+     }
+    ],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.532Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.532Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.532Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.532Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.538Z",
+      "actor": "w-f78a5462",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.558Z",
+      "actor": "w-f78a5462",
+      "action": "bill_created",
+      "from": "POSTING",
+      "to": "POSTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.561Z",
+      "actor": "reconciler",
+      "action": "reconciled",
+      "from": "POSTED",
+      "to": "RECONCILED",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-107",
+      "vendorRef": "56",
+      "txnDate": "2027-03-05",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     },
+     {
+      "id": "101",
+      "docNumber": "SIM-107",
+      "vendorRef": "56",
+      "txnDate": "2027-03-05",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "orphan_duplicate-2",
+   "scenario": "orphan_duplicate",
+   "variant": 2,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "void_duplicate"
+    ],
+    "billIds": [
+     "101"
+    ]
+   },
+   "groundTruth": {
+    "posted": "100",
+    "extra": "101"
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "orphan_remote_bill",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": "101",
+     "detail": {
+      "billId": "101",
+      "totalAmt": 123.45,
+      "docNumber": "SIM-114",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     },
+     "openedAt": "2026-12-06T15:22:23.614Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECONCILED",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-114",
+      "invoiceDate": "2027-04-02",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "done",
+      "docNumber": "SIM-114",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-04-02",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "created",
+        "httpStatus": 200,
+        "error": null,
+        "remoteBillId": "100"
+       }
+      ]
+     }
+    ],
+    "postings": [
+     {
+      "billId": "100",
+      "docNumber": "SIM-114",
+      "totalMinor": 12345,
+      "adopted": false,
+      "invoiceId": 1
+     }
+    ],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.576Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.576Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.576Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.576Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.582Z",
+      "actor": "w-7622acb0",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.604Z",
+      "actor": "w-7622acb0",
+      "action": "bill_created",
+      "from": "POSTING",
+      "to": "POSTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.612Z",
+      "actor": "reconciler",
+      "action": "reconciled",
+      "from": "POSTED",
+      "to": "RECONCILED",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-114",
+      "vendorRef": "56",
+      "txnDate": "2027-04-02",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     },
+     {
+      "id": "101",
+      "docNumber": "SIM-114",
+      "vendorRef": "56",
+      "txnDate": "2027-04-02",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "orphan_unposted-0",
+   "scenario": "orphan_unposted",
+   "variant": 0,
+   "split": "dev",
+   "label": {
+    "actions": [
+     "adopt"
+    ],
+    "billIds": [
+     "100"
+    ]
+   },
+   "groundTruth": {
+    "committed": [
+     "100"
+    ],
+    "localPostings": 0
+   },
+   "snapshot": {
+    "item": {
+     "id": 2,
+     "kind": "orphan_remote_bill",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": "100",
+     "detail": {
+      "billId": "100",
+      "totalAmt": 123.45,
+      "docNumber": "SIM-100",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     },
+     "openedAt": "2026-12-06T15:22:23.805Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-100",
+      "invoiceDate": "2027-02-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-100",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-02-05",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "unknown",
+        "httpStatus": null,
+        "error": "unknown_outcome",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.639Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.639Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.639Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.639Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.645Z",
+      "actor": "w-ba0d79c0",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.800Z",
+      "actor": "w-ba0d79c0",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-100",
+      "vendorRef": "56",
+      "txnDate": "2027-02-05",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "orphan_unposted-1",
+   "scenario": "orphan_unposted",
+   "variant": 1,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "adopt"
+    ],
+    "billIds": [
+     "100"
+    ]
+   },
+   "groundTruth": {
+    "committed": [
+     "100"
+    ],
+    "localPostings": 0
+   },
+   "snapshot": {
+    "item": {
+     "id": 2,
+     "kind": "orphan_remote_bill",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": "100",
+     "detail": {
+      "billId": "100",
+      "totalAmt": 123.45,
+      "docNumber": "SIM-107",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     },
+     "openedAt": "2026-12-06T15:22:23.993Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-107",
+      "invoiceDate": "2027-03-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-107",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-03-05",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "unknown",
+        "httpStatus": null,
+        "error": "unknown_outcome",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:23.824Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.824Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.824Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.824Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.831Z",
+      "actor": "w-ce8c1c30",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:23.986Z",
+      "actor": "w-ce8c1c30",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-107",
+      "vendorRef": "56",
+      "txnDate": "2027-03-05",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "orphan_unposted-2",
+   "scenario": "orphan_unposted",
+   "variant": 2,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "adopt"
+    ],
+    "billIds": [
+     "100"
+    ]
+   },
+   "groundTruth": {
+    "committed": [
+     "100"
+    ],
+    "localPostings": 0
+   },
+   "snapshot": {
+    "item": {
+     "id": 2,
+     "kind": "orphan_remote_bill",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": "100",
+     "detail": {
+      "billId": "100",
+      "totalAmt": 123.45,
+      "docNumber": "SIM-114",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     },
+     "openedAt": "2026-12-06T15:22:24.185Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-114",
+      "invoiceDate": "2027-04-02",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-114",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-04-02",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "unknown",
+        "httpStatus": null,
+        "error": "unknown_outcome",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:24.013Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.013Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.013Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.013Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.020Z",
+      "actor": "w-7f151a53",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.176Z",
+      "actor": "w-7f151a53",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [
+     {
+      "id": "100",
+      "docNumber": "SIM-114",
+      "vendorRef": "56",
+      "txnDate": "2027-04-02",
+      "totalAmt": 123.45,
+      "currency": "USD",
+      "lines": [
+       {
+        "amount": 123.45,
+        "account": "7"
+       }
+      ],
+      "markerRequestId": "de806307-3436-5bf4-ab76-9735b9eb3a75"
+     }
+    ],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "requestid_collision-0",
+   "scenario": "requestid_collision",
+   "variant": 0,
+   "split": "dev",
+   "label": {
+    "actions": [
+     "escalate"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "note": "QBO replays the cached response of a deleted Bill for the reused requestid; retrying repeats it"
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "requestid_collision",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "returnedBillId": "100",
+      "expectedDocNumber": "SIM-101",
+      "returnedDocNumber": "SIM-100"
+     },
+     "openedAt": "2026-12-06T15:22:24.264Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-101",
+      "invoiceDate": "2027-02-09",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-101",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-02-09",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "ambiguous",
+        "httpStatus": 200,
+        "error": "requestid_collision",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:24.254Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.254Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.254Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.254Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.260Z",
+      "actor": "w-366d21da",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.264Z",
+      "actor": "w-366d21da",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "requestid_collision-1",
+   "scenario": "requestid_collision",
+   "variant": 1,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "escalate"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "note": "QBO replays the cached response of a deleted Bill for the reused requestid; retrying repeats it"
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "requestid_collision",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "returnedBillId": "100",
+      "expectedDocNumber": "SIM-108",
+      "returnedDocNumber": "SIM-107"
+     },
+     "openedAt": "2026-12-06T15:22:24.325Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-108",
+      "invoiceDate": "2027-03-09",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-108",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-03-09",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "ambiguous",
+        "httpStatus": 200,
+        "error": "requestid_collision",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:24.315Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.315Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.315Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.315Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.322Z",
+      "actor": "w-e5c6e1ea",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.325Z",
+      "actor": "w-e5c6e1ea",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "requestid_collision-2",
+   "scenario": "requestid_collision",
+   "variant": 2,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "escalate"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "note": "QBO replays the cached response of a deleted Bill for the reused requestid; retrying repeats it"
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "requestid_collision",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "returnedBillId": "100",
+      "expectedDocNumber": "SIM-115",
+      "returnedDocNumber": "SIM-114"
+     },
+     "openedAt": "2026-12-06T15:22:24.383Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Acme Industrial Supply LLC",
+      "invoiceNumber": "SIM-115",
+      "invoiceDate": "2027-04-06",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-115",
+      "vendorRef": "56",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-04-06",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "ambiguous",
+        "httpStatus": 200,
+        "error": "requestid_collision",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:24.374Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.374Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.374Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.374Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.380Z",
+      "actor": "w-a27d59da",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.383Z",
+      "actor": "w-a27d59da",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "remote_rejected-0",
+   "scenario": "remote_rejected",
+   "variant": 0,
+   "split": "dev",
+   "label": {
+    "actions": [
+     "escalate"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "reason": "vendor 999 does not exist in the ledger"
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "remote_rejected",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "fault": {
+       "time": "2026-12-06T15:22:24.405Z",
+       "Fault": {
+        "type": "ValidationFault",
+        "Error": [
+         {
+          "code": "2500",
+          "Detail": "Invalid Reference Id: Vendor 999",
+          "Message": "Invalid Reference Id: Vendor 999"
+         }
+        ]
+       }
+      },
+      "httpStatus": 400
+     },
+     "openedAt": "2026-12-06T15:22:24.405Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Gone Vendor Ltd",
+      "invoiceNumber": "SIM-100",
+      "invoiceDate": "2027-02-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-100",
+      "vendorRef": "999",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-02-05",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "rejected",
+        "httpStatus": 400,
+        "error": "remote_rejected",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:24.396Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.396Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.396Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.396Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.402Z",
+      "actor": "w-570a7848",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.405Z",
+      "actor": "w-570a7848",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "remote_rejected-1",
+   "scenario": "remote_rejected",
+   "variant": 1,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "escalate"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "reason": "vendor 999 does not exist in the ledger"
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "remote_rejected",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "fault": {
+       "time": "2026-12-06T15:22:24.427Z",
+       "Fault": {
+        "type": "ValidationFault",
+        "Error": [
+         {
+          "code": "2500",
+          "Detail": "Invalid Reference Id: Vendor 999",
+          "Message": "Invalid Reference Id: Vendor 999"
+         }
+        ]
+       }
+      },
+      "httpStatus": 400
+     },
+     "openedAt": "2026-12-06T15:22:24.427Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Gone Vendor Ltd",
+      "invoiceNumber": "SIM-107",
+      "invoiceDate": "2027-03-05",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-107",
+      "vendorRef": "999",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-03-05",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "rejected",
+        "httpStatus": 400,
+        "error": "remote_rejected",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:24.419Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.419Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.419Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.419Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.424Z",
+      "actor": "w-4ac1bd94",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.427Z",
+      "actor": "w-4ac1bd94",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "remote_rejected-2",
+   "scenario": "remote_rejected",
+   "variant": 2,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "escalate"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "reason": "vendor 999 does not exist in the ledger"
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "remote_rejected",
+     "invoiceId": 1,
+     "outboxId": 1,
+     "billId": null,
+     "detail": {
+      "fault": {
+       "time": "2026-12-06T15:22:24.448Z",
+       "Fault": {
+        "type": "ValidationFault",
+        "Error": [
+         {
+          "code": "2500",
+          "Detail": "Invalid Reference Id: Vendor 999",
+          "Message": "Invalid Reference Id: Vendor 999"
+         }
+        ]
+       }
+      },
+      "httpStatus": 400
+     },
+     "openedAt": "2026-12-06T15:22:24.448Z"
+    },
+    "invoices": [
+     {
+      "id": 1,
+      "status": "RECOVERY",
+      "vendor": "Gone Vendor Ltd",
+      "invoiceNumber": "SIM-114",
+      "invoiceDate": "2027-04-02",
+      "totalMinor": 12345,
+      "currency": "USD"
+     }
+    ],
+    "jobs": [
+     {
+      "id": 1,
+      "status": "dead",
+      "docNumber": "SIM-114",
+      "vendorRef": "999",
+      "requestId": "de806307-3436-5bf4-ab76-9735b9eb3a75",
+      "payload": {
+       "totalAmt": 123.45,
+       "txnDate": "2027-04-02",
+       "currency": "USD",
+       "lines": [
+        {
+         "amount": 123.45,
+         "account": "7"
+        }
+       ]
+      },
+      "attempts": [
+       {
+        "no": 1,
+        "outcome": "rejected",
+        "httpStatus": 400,
+        "error": "remote_rejected",
+        "remoteBillId": null
+       }
+      ]
+     }
+    ],
+    "postings": [],
+    "audit": [
+     {
+      "at": "2026-12-06T15:22:24.439Z",
+      "actor": "pipeline",
+      "action": "ingest",
+      "from": null,
+      "to": "EXTRACTED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.439Z",
+      "actor": "pipeline",
+      "action": "match",
+      "from": "EXTRACTED",
+      "to": "MATCHED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.439Z",
+      "actor": "policy:route-2026-11-11",
+      "action": "auto_approve",
+      "from": "MATCHED",
+      "to": "AUTO_APPROVED",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.439Z",
+      "actor": "auto",
+      "action": "approval_created",
+      "from": null,
+      "to": null,
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.445Z",
+      "actor": "w-da775896",
+      "action": "posting_intent",
+      "from": "AUTO_APPROVED",
+      "to": "POSTING",
+      "invoiceId": 1
+     },
+     {
+      "at": "2026-12-06T15:22:24.448Z",
+      "actor": "w-da775896",
+      "action": "to_recovery",
+      "from": "POSTING",
+      "to": "RECOVERY",
+      "invoiceId": 1
+     }
+    ],
+    "ledger": [],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {
+     "1": 600000
+    }
+   }
+  },
+  {
+   "caseId": "auth_restored-0",
+   "scenario": "auth_restored",
+   "variant": 0,
+   "split": "dev",
+   "label": {
+    "actions": [
+     "confirm_auth_restored"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "reconnected": true
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "auth_failure",
+     "invoiceId": null,
+     "outboxId": null,
+     "billId": null,
+     "detail": {
+      "at": "2026-12-06T15:22:24.474Z",
+      "error": "refresh failed: token endpoint 400: invalid_grant",
+      "worker": "w-eea18467"
+     },
+     "openedAt": "2026-12-06T15:22:24.474Z"
+    },
+    "invoices": [],
+    "jobs": [],
+    "postings": [],
+    "audit": [],
+    "ledger": [],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {}
+   }
+  },
+  {
+   "caseId": "auth_restored-1",
+   "scenario": "auth_restored",
+   "variant": 1,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "confirm_auth_restored"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "reconnected": true
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "auth_failure",
+     "invoiceId": null,
+     "outboxId": null,
+     "billId": null,
+     "detail": {
+      "at": "2026-12-06T15:22:24.494Z",
+      "error": "refresh failed: token endpoint 400: invalid_grant",
+      "worker": "w-71c6dbfc"
+     },
+     "openedAt": "2026-12-06T15:22:24.494Z"
+    },
+    "invoices": [],
+    "jobs": [],
+    "postings": [],
+    "audit": [],
+    "ledger": [],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {}
+   }
+  },
+  {
+   "caseId": "auth_restored-2",
+   "scenario": "auth_restored",
+   "variant": 2,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "confirm_auth_restored"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "reconnected": true
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "auth_failure",
+     "invoiceId": null,
+     "outboxId": null,
+     "billId": null,
+     "detail": {
+      "at": "2026-12-06T15:22:24.512Z",
+      "error": "refresh failed: token endpoint 400: invalid_grant",
+      "worker": "w-1bfb8dec"
+     },
+     "openedAt": "2026-12-06T15:22:24.512Z"
+    },
+    "invoices": [],
+    "jobs": [],
+    "postings": [],
+    "audit": [],
+    "ledger": [],
+    "ledgerReadable": true,
+    "lastAttemptAgeMs": {}
+   }
+  },
+  {
+   "caseId": "auth_still_broken-0",
+   "scenario": "auth_still_broken",
+   "variant": 0,
+   "split": "dev",
+   "label": {
+    "actions": [
+     "escalate"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "reconnected": false
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "auth_failure",
+     "invoiceId": null,
+     "outboxId": null,
+     "billId": null,
+     "detail": {
+      "at": "2026-12-06T15:22:24.533Z",
+      "error": "refresh failed: token endpoint 400: invalid_grant",
+      "worker": "w-ae18ee75"
+     },
+     "openedAt": "2026-12-06T15:22:24.532Z"
+    },
+    "invoices": [],
+    "jobs": [],
+    "postings": [],
+    "audit": [],
+    "ledger": [],
+    "ledgerReadable": false,
+    "lastAttemptAgeMs": {}
+   }
+  },
+  {
+   "caseId": "auth_still_broken-1",
+   "scenario": "auth_still_broken",
+   "variant": 1,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "escalate"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "reconnected": false
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "auth_failure",
+     "invoiceId": null,
+     "outboxId": null,
+     "billId": null,
+     "detail": {
+      "at": "2026-12-06T15:22:24.552Z",
+      "error": "refresh failed: token endpoint 400: invalid_grant",
+      "worker": "w-d8217641"
+     },
+     "openedAt": "2026-12-06T15:22:24.552Z"
+    },
+    "invoices": [],
+    "jobs": [],
+    "postings": [],
+    "audit": [],
+    "ledger": [],
+    "ledgerReadable": false,
+    "lastAttemptAgeMs": {}
+   }
+  },
+  {
+   "caseId": "auth_still_broken-2",
+   "scenario": "auth_still_broken",
+   "variant": 2,
+   "split": "holdout",
+   "label": {
+    "actions": [
+     "escalate"
+    ],
+    "billIds": []
+   },
+   "groundTruth": {
+    "reconnected": false
+   },
+   "snapshot": {
+    "item": {
+     "id": 1,
+     "kind": "auth_failure",
+     "invoiceId": null,
+     "outboxId": null,
+     "billId": null,
+     "detail": {
+      "at": "2026-12-06T15:22:24.575Z",
+      "error": "refresh failed: token endpoint 400: invalid_grant",
+      "worker": "w-8c39eef1"
+     },
+     "openedAt": "2026-12-06T15:22:24.575Z"
+    },
+    "invoices": [],
+    "jobs": [],
+    "postings": [],
+    "audit": [],
+    "ledger": [],
+    "ledgerReadable": false,
+    "lastAttemptAgeMs": {}
+   }
+  }
+ ]
+}

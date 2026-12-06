@@ -3,7 +3,7 @@ SHELL := /bin/bash
 N ?= 40
 SEEDS ?= 50
 
-.PHONY: qbo-auth qbo-contract qbo-live-demo qbo-cleanup init data check lint types test eval-check chaos chaos-full reproduce demo demo-export verify ui-e2e
+.PHONY: qbo-auth qbo-contract qbo-live-demo qbo-cleanup init data check lint types test eval-check chaos chaos-full reproduce demo demo-export verify ui-e2e recovery-cases recovery-eval mcp
 
 init:
 	npm ci
@@ -28,8 +28,17 @@ chaos:           ## CI-sized chaos run; writes results/chaos_ci.json (the commit
 check: lint types test chaos eval-check
 	npx tsx scripts/check_results.ts all
 
-eval-check:      ## re-run the eval from the replay cache and diff against results/ (needs `make data`)
+eval-check:      ## re-run the evals from the replay cache and diff against results/
 	npx tsx eval/run.ts --n $(N) --backend replay --check
+	npx tsx eval/recovery_agent.ts --backend replay --check
+recovery-cases:  ## rebuild the frozen recovery-investigator cases (emulator + Postgres, no LLM)
+	npx tsx eval/recovery_cases.ts 3
+recovery-eval:   ## investigator eval, live via `claude -p` (<= 2 concurrent, every call cached); dev split first
+	npx tsx eval/recovery_agent.ts --backend claude-cli --split dev
+	npx tsx eval/recovery_agent.ts --backend claude-cli --split holdout
+	npx tsx eval/recovery_agent.ts --backend claude-cli
+mcp:             ## read-only MCP server over the recovery queue (stdio)
+	npx tsx services/posting/src/bin/mcp.ts
 chaos-full:      ## 300 seeds + 4 ablations x 100 seeds -> results/chaos.json
 	npx tsx eval/chaos.ts --seeds 300 --ablation-seeds 100 --ablations --shards 4 --out results/chaos.json
 reproduce:       ## live path: parse + LLM via `claude -p` (<= 4 concurrent) + eval, then the recorded demo

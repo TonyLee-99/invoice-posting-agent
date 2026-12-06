@@ -13,3 +13,4 @@ export * from "./api.ts";
 export * from "./config.ts";
 export * from "./auth.ts";
 export * from "./drafts.ts";
+export * from "./investigator/index.ts";

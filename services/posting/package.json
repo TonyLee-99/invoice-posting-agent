@@ -8,9 +8,10 @@
   },
   "dependencies": {
     "@ipa/domain": "*",
-    "@ipa/qbo": "*",
-    "@ipa/matching": "*",
+    "@ipa/extract": "*",
     "@ipa/llm": "*",
-    "@ipa/extract": "*"
+    "@ipa/matching": "*",
+    "@ipa/qbo": "*",
+    "@modelcontextprotocol/sdk": "^1.32.2"
   }
 }

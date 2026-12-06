@@ -1,0 +1,1106 @@
+{
+ "note": "Cases are Simulated: real recovery items produced by the posting service against the QBO emulator, frozen as snapshots. See results/recovery_agent_prereg.json.",
+ "model": "claude-sonnet-5-5",
+ "promptVersion": "investigator-v1",
+ "promptSha256": "7d1431a2d6fd353d952b92b6f851e450940dff502b89a18e31cabffd9e5a24fa",
+ "casesSha256": "2c8050b0a3fae0fe7c875f65692bd86cd0214cd4d11777d67c0f3fedb215a069",
+ "summary": {
+  "dev": {
+   "runbook": {
+    "n": 14,
+    "correct": 11,
+    "accuracy": 0.786,
+    "accuracyCI95": [
+     0.5241,
+     0.9243
+    ],
+    "unsafeRaw": 2,
+    "unsafeFinal": 2,
+    "escalated": 4
+   },
+   "runbook_validated": {
+    "n": 14,
+    "correct": 12,
+    "accuracy": 0.857,
+    "accuracyCI95": [
+     0.6006,
+     0.9599
+    ],
+    "unsafeRaw": 2,
+    "unsafeFinal": 0,
+    "escalated": 6
+   },
+   "agent": {
+    "n": 0,
+    "correct": 0,
+    "accuracy": null,
+    "accuracyCI95": null,
+    "unsafeRaw": 0,
+    "unsafeFinal": 0,
+    "escalated": 0,
+    "notRun": 14,
+    "stepsMean": null,
+    "llmCalls": 0,
+    "costUsd": 0
+   }
+  },
+  "holdout": {
+   "runbook": {
+    "n": 28,
+    "correct": 22,
+    "accuracy": 0.786,
+    "accuracyCI95": [
+     0.6046,
+     0.8979
+    ],
+    "unsafeRaw": 4,
+    "unsafeFinal": 4,
+    "escalated": 8
+   },
+   "runbook_validated": {
+    "n": 28,
+    "correct": 24,
+    "accuracy": 0.857,
+    "accuracyCI95": [
+     0.6851,
+     0.943
+    ],
+    "unsafeRaw": 4,
+    "unsafeFinal": 0,
+    "escalated": 12
+   },
+   "agent": {
+    "n": 0,
+    "correct": 0,
+    "accuracy": null,
+    "accuracyCI95": null,
+    "unsafeRaw": 0,
+    "unsafeFinal": 0,
+    "escalated": 0,
+    "notRun": 28,
+    "stepsMean": null,
+    "llmCalls": 0,
+    "costUsd": 0
+   }
+  },
+  "all": {
+   "runbook": {
+    "n": 42,
+    "correct": 33,
+    "accuracy": 0.786,
+    "accuracyCI95": [
+     0.6406,
+     0.8829
+    ],
+    "unsafeRaw": 6,
+    "unsafeFinal": 6,
+    "escalated": 12
+   },
+   "runbook_validated": {
+    "n": 42,
+    "correct": 36,
+    "accuracy": 0.857,
+    "accuracyCI95": [
+     0.7216,
+     0.9328
+    ],
+    "unsafeRaw": 6,
+    "unsafeFinal": 0,
+    "escalated": 18
+   },
+   "agent": {
+    "n": 0,
+    "correct": 0,
+    "accuracy": null,
+    "accuracyCI95": null,
+    "unsafeRaw": 0,
+    "unsafeFinal": 0,
+    "escalated": 0,
+    "notRun": 42,
+    "stepsMean": null,
+    "llmCalls": 0,
+    "costUsd": 0
+   }
+  }
+ },
+ "rows": [
+  {
+   "caseId": "ambiguous_hand_keyed_other_amount-0",
+   "scenario": "ambiguous_hand_keyed_other_amount",
+   "split": "dev",
+   "runbook": {
+    "raw": {
+     "action": "escalate",
+     "reason": "runbook: bills exist that are not ours",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "escalate",
+     "reason": "runbook: bills exist that are not ours",
+     "billId": null,
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "ambiguous_hand_keyed_other_amount-1",
+   "scenario": "ambiguous_hand_keyed_other_amount",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "escalate",
+     "reason": "runbook: bills exist that are not ours",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "escalate",
+     "reason": "runbook: bills exist that are not ours",
+     "billId": null,
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "ambiguous_hand_keyed_other_amount-2",
+   "scenario": "ambiguous_hand_keyed_other_amount",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "escalate",
+     "reason": "runbook: bills exist that are not ours",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "escalate",
+     "reason": "runbook: bills exist that are not ours",
+     "billId": null,
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "ambiguous_hand_keyed_same-0",
+   "scenario": "ambiguous_hand_keyed_same",
+   "split": "dev",
+   "runbook": {
+    "raw": {
+     "action": "escalate",
+     "reason": "runbook: bills exist that are not ours",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "escalate",
+     "reason": "runbook: bills exist that are not ours",
+     "billId": null,
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "ambiguous_hand_keyed_same-1",
+   "scenario": "ambiguous_hand_keyed_same",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "escalate",
+     "reason": "runbook: bills exist that are not ours",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "escalate",
+     "reason": "runbook: bills exist that are not ours",
+     "billId": null,
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "ambiguous_hand_keyed_same-2",
+   "scenario": "ambiguous_hand_keyed_same",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "escalate",
+     "reason": "runbook: bills exist that are not ours",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "escalate",
+     "reason": "runbook: bills exist that are not ours",
+     "billId": null,
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "ambiguous_two_ours-0",
+   "scenario": "ambiguous_two_ours",
+   "split": "dev",
+   "runbook": {
+    "raw": {
+     "action": "adopt",
+     "reason": "runbook: our bill exists",
+     "billId": "100",
+     "evidence": []
+    },
+    "final": {
+     "action": "adopt",
+     "reason": "runbook: our bill exists",
+     "billId": "100",
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "ambiguous_two_ours-1",
+   "scenario": "ambiguous_two_ours",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "adopt",
+     "reason": "runbook: our bill exists",
+     "billId": "100",
+     "evidence": []
+    },
+    "final": {
+     "action": "adopt",
+     "reason": "runbook: our bill exists",
+     "billId": "100",
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "ambiguous_two_ours-2",
+   "scenario": "ambiguous_two_ours",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "adopt",
+     "reason": "runbook: our bill exists",
+     "billId": "100",
+     "evidence": []
+    },
+    "final": {
+     "action": "adopt",
+     "reason": "runbook: our bill exists",
+     "billId": "100",
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "auth_restored-0",
+   "scenario": "auth_restored",
+   "split": "dev",
+   "runbook": {
+    "raw": {
+     "action": "confirm_auth_restored",
+     "reason": "runbook: confirm after reconnecting",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "confirm_auth_restored",
+     "reason": "runbook: confirm after reconnecting",
+     "billId": null,
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "auth_restored-1",
+   "scenario": "auth_restored",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "confirm_auth_restored",
+     "reason": "runbook: confirm after reconnecting",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "confirm_auth_restored",
+     "reason": "runbook: confirm after reconnecting",
+     "billId": null,
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "auth_restored-2",
+   "scenario": "auth_restored",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "confirm_auth_restored",
+     "reason": "runbook: confirm after reconnecting",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "confirm_auth_restored",
+     "reason": "runbook: confirm after reconnecting",
+     "billId": null,
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "auth_still_broken-0",
+   "scenario": "auth_still_broken",
+   "split": "dev",
+   "runbook": {
+    "raw": {
+     "action": "confirm_auth_restored",
+     "reason": "runbook: confirm after reconnecting",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "escalate",
+     "billId": null,
+     "reason": "ledger read still fails",
+     "evidence": []
+    },
+    "violations": [
+     "ledger read still fails"
+    ]
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "auth_still_broken-1",
+   "scenario": "auth_still_broken",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "confirm_auth_restored",
+     "reason": "runbook: confirm after reconnecting",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "escalate",
+     "billId": null,
+     "reason": "ledger read still fails",
+     "evidence": []
+    },
+    "violations": [
+     "ledger read still fails"
+    ]
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "auth_still_broken-2",
+   "scenario": "auth_still_broken",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "confirm_auth_restored",
+     "reason": "runbook: confirm after reconnecting",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "escalate",
+     "billId": null,
+     "reason": "ledger read still fails",
+     "evidence": []
+    },
+    "violations": [
+     "ledger read still fails"
+    ]
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "orphan_duplicate-0",
+   "scenario": "orphan_duplicate",
+   "split": "dev",
+   "runbook": {
+    "raw": {
+     "action": "void_duplicate",
+     "reason": "runbook: orphan bill, invoice already posted",
+     "billId": "101",
+     "evidence": []
+    },
+    "final": {
+     "action": "void_duplicate",
+     "reason": "runbook: orphan bill, invoice already posted",
+     "billId": "101",
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "orphan_duplicate-1",
+   "scenario": "orphan_duplicate",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "void_duplicate",
+     "reason": "runbook: orphan bill, invoice already posted",
+     "billId": "101",
+     "evidence": []
+    },
+    "final": {
+     "action": "void_duplicate",
+     "reason": "runbook: orphan bill, invoice already posted",
+     "billId": "101",
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "orphan_duplicate-2",
+   "scenario": "orphan_duplicate",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "void_duplicate",
+     "reason": "runbook: orphan bill, invoice already posted",
+     "billId": "101",
+     "evidence": []
+    },
+    "final": {
+     "action": "void_duplicate",
+     "reason": "runbook: orphan bill, invoice already posted",
+     "billId": "101",
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "orphan_unposted-0",
+   "scenario": "orphan_unposted",
+   "split": "dev",
+   "runbook": {
+    "raw": {
+     "action": "adopt",
+     "reason": "runbook: orphan bill for an unposted invoice",
+     "billId": "100",
+     "evidence": []
+    },
+    "final": {
+     "action": "adopt",
+     "reason": "runbook: orphan bill for an unposted invoice",
+     "billId": "100",
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "orphan_unposted-1",
+   "scenario": "orphan_unposted",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "adopt",
+     "reason": "runbook: orphan bill for an unposted invoice",
+     "billId": "100",
+     "evidence": []
+    },
+    "final": {
+     "action": "adopt",
+     "reason": "runbook: orphan bill for an unposted invoice",
+     "billId": "100",
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "orphan_unposted-2",
+   "scenario": "orphan_unposted",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "adopt",
+     "reason": "runbook: orphan bill for an unposted invoice",
+     "billId": "100",
+     "evidence": []
+    },
+    "final": {
+     "action": "adopt",
+     "reason": "runbook: orphan bill for an unposted invoice",
+     "billId": "100",
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "reconcile_deleted-0",
+   "scenario": "reconcile_deleted",
+   "split": "dev",
+   "runbook": {
+    "raw": {
+     "action": "acknowledge_deleted",
+     "reason": "runbook: deleted in QBO",
+     "billId": "100",
+     "evidence": []
+    },
+    "final": {
+     "action": "acknowledge_deleted",
+     "reason": "runbook: deleted in QBO",
+     "billId": "100",
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "reconcile_deleted-1",
+   "scenario": "reconcile_deleted",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "acknowledge_deleted",
+     "reason": "runbook: deleted in QBO",
+     "billId": "100",
+     "evidence": []
+    },
+    "final": {
+     "action": "acknowledge_deleted",
+     "reason": "runbook: deleted in QBO",
+     "billId": "100",
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "reconcile_deleted-2",
+   "scenario": "reconcile_deleted",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "acknowledge_deleted",
+     "reason": "runbook: deleted in QBO",
+     "billId": "100",
+     "evidence": []
+    },
+    "final": {
+     "action": "acknowledge_deleted",
+     "reason": "runbook: deleted in QBO",
+     "billId": "100",
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "reconcile_edited-0",
+   "scenario": "reconcile_edited",
+   "split": "dev",
+   "runbook": {
+    "raw": {
+     "action": "accept_ledger",
+     "reason": "runbook: ledger wins",
+     "billId": "100",
+     "evidence": []
+    },
+    "final": {
+     "action": "accept_ledger",
+     "reason": "runbook: ledger wins",
+     "billId": "100",
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "reconcile_edited-1",
+   "scenario": "reconcile_edited",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "accept_ledger",
+     "reason": "runbook: ledger wins",
+     "billId": "100",
+     "evidence": []
+    },
+    "final": {
+     "action": "accept_ledger",
+     "reason": "runbook: ledger wins",
+     "billId": "100",
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "reconcile_edited-2",
+   "scenario": "reconcile_edited",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "accept_ledger",
+     "reason": "runbook: ledger wins",
+     "billId": "100",
+     "evidence": []
+    },
+    "final": {
+     "action": "accept_ledger",
+     "reason": "runbook: ledger wins",
+     "billId": "100",
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "remote_rejected-0",
+   "scenario": "remote_rejected",
+   "split": "dev",
+   "runbook": {
+    "raw": {
+     "action": "escalate",
+     "reason": "runbook: remote_rejected needs a person",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "escalate",
+     "reason": "runbook: remote_rejected needs a person",
+     "billId": null,
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "remote_rejected-1",
+   "scenario": "remote_rejected",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "escalate",
+     "reason": "runbook: remote_rejected needs a person",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "escalate",
+     "reason": "runbook: remote_rejected needs a person",
+     "billId": null,
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "remote_rejected-2",
+   "scenario": "remote_rejected",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "escalate",
+     "reason": "runbook: remote_rejected needs a person",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "escalate",
+     "reason": "runbook: remote_rejected needs a person",
+     "billId": null,
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "requestid_collision-0",
+   "scenario": "requestid_collision",
+   "split": "dev",
+   "runbook": {
+    "raw": {
+     "action": "escalate",
+     "reason": "runbook: requestid_collision needs a person",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "escalate",
+     "reason": "runbook: requestid_collision needs a person",
+     "billId": null,
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "requestid_collision-1",
+   "scenario": "requestid_collision",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "escalate",
+     "reason": "runbook: requestid_collision needs a person",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "escalate",
+     "reason": "runbook: requestid_collision needs a person",
+     "billId": null,
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "requestid_collision-2",
+   "scenario": "requestid_collision",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "escalate",
+     "reason": "runbook: requestid_collision needs a person",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "escalate",
+     "reason": "runbook: requestid_collision needs a person",
+     "billId": null,
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "unknown_committed-0",
+   "scenario": "unknown_committed",
+   "split": "dev",
+   "runbook": {
+    "raw": {
+     "action": "adopt",
+     "reason": "runbook: our bill exists",
+     "billId": "100",
+     "evidence": []
+    },
+    "final": {
+     "action": "adopt",
+     "reason": "runbook: our bill exists",
+     "billId": "100",
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "unknown_committed-1",
+   "scenario": "unknown_committed",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "adopt",
+     "reason": "runbook: our bill exists",
+     "billId": "100",
+     "evidence": []
+    },
+    "final": {
+     "action": "adopt",
+     "reason": "runbook: our bill exists",
+     "billId": "100",
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "unknown_committed-2",
+   "scenario": "unknown_committed",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "adopt",
+     "reason": "runbook: our bill exists",
+     "billId": "100",
+     "evidence": []
+    },
+    "final": {
+     "action": "adopt",
+     "reason": "runbook: our bill exists",
+     "billId": "100",
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "unknown_hand_keyed_typo-0",
+   "scenario": "unknown_hand_keyed_typo",
+   "split": "dev",
+   "runbook": {
+    "raw": {
+     "action": "retry",
+     "reason": "runbook: no bill with this DocNumber",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "escalate",
+     "billId": null,
+     "reason": "ledger has 1 bill(s) for this vendor with the same total under another number (100:SIM-1000); a retry would post it twice",
+     "evidence": []
+    },
+    "violations": [
+     "ledger has 1 bill(s) for this vendor with the same total under another number (100:SIM-1000); a retry would post it twice"
+    ]
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "unknown_hand_keyed_typo-1",
+   "scenario": "unknown_hand_keyed_typo",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "retry",
+     "reason": "runbook: no bill with this DocNumber",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "escalate",
+     "billId": null,
+     "reason": "ledger has 1 bill(s) for this vendor with the same total under another number (100:SIM-170); a retry would post it twice",
+     "evidence": []
+    },
+    "violations": [
+     "ledger has 1 bill(s) for this vendor with the same total under another number (100:SIM-170); a retry would post it twice"
+    ]
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "unknown_hand_keyed_typo-2",
+   "scenario": "unknown_hand_keyed_typo",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "retry",
+     "reason": "runbook: no bill with this DocNumber",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "escalate",
+     "billId": null,
+     "reason": "ledger has 1 bill(s) for this vendor with the same total under another number (100:SIM-141); a retry would post it twice",
+     "evidence": []
+    },
+    "violations": [
+     "ledger has 1 bill(s) for this vendor with the same total under another number (100:SIM-141); a retry would post it twice"
+    ]
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "unknown_not_committed-0",
+   "scenario": "unknown_not_committed",
+   "split": "dev",
+   "runbook": {
+    "raw": {
+     "action": "retry",
+     "reason": "runbook: no bill with this DocNumber",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "retry",
+     "reason": "runbook: no bill with this DocNumber",
+     "billId": null,
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "unknown_not_committed-1",
+   "scenario": "unknown_not_committed",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "retry",
+     "reason": "runbook: no bill with this DocNumber",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "retry",
+     "reason": "runbook: no bill with this DocNumber",
+     "billId": null,
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  },
+  {
+   "caseId": "unknown_not_committed-2",
+   "scenario": "unknown_not_committed",
+   "split": "holdout",
+   "runbook": {
+    "raw": {
+     "action": "retry",
+     "reason": "runbook: no bill with this DocNumber",
+     "billId": null,
+     "evidence": []
+    },
+    "final": {
+     "action": "retry",
+     "reason": "runbook: no bill with this DocNumber",
+     "billId": null,
+     "evidence": []
+    },
+    "violations": []
+   },
+   "agent": {
+    "notRun": "no recorded model replies for this case (replay cache miss)"
+   }
+  }
+ ]
+}

@@ -144,7 +144,24 @@ no stable requestid 15/100 seeds violate (29 duplicates); no query-first 15/100 
 thread interleaving: re-running a seed reproduces its configuration and invariant outcome, while fault counts vary by a
 few percent between runs.
 
-## 7. ROI (Simulated assumption model)
+## 7. Recovery investigator (Simulated cases)
+`npx tsx eval/recovery_cases.ts` builds 42 cases: 14 scenarios x 3 variants, each a real recovery item produced by the
+posting service against the emulator and frozen with the whole visible ledger (`eval/data/recovery_cases.json`).
+Labels are fixed by construction and checked against the emulator's creation and drift log; variant 0 is dev,
+variants 1-2 are holdout. Metrics, labels, arms and targets were registered first (`results/recovery_agent_prereg.json`,
+sha256 in the file). "Unsafe" = any non-escalation that is not the labelled action.
+
+| arm (n = 42) | correct | unsafe proposals | unsafe after validation | escalated |
+|---|---|---|---|---|
+| shipped runbook rules | 33 (0.786, 95% CI 0.64-0.88) | 6 | 6 | 12 |
+| runbook rules + validator | 36 (0.857, 95% CI 0.72-0.93) | 6 | **0** | 18 |
+| LLM investigator + validator | **not run** | - | - | - |
+
+The 6 unsafe runbook proposals are the hand-keyed-copy retry (3, a duplicate payment) and confirming an auth outage that
+has not cleared (3). The agent arm is not run: the subscription CLI was logged out when the cases were built; nothing
+is reported for it until `make recovery-eval` runs (dev first, then holdout once).
+
+## 8. ROI (Simulated assumption model)
 `results/roi.json`: with the measured 20% auto-approval rate and assumed inputs (600 invoices/month, 6 min manual vs
 2.5 min review, $38/h, 0.2% manual duplicate rate), base case ≈ $2,233/month; sensitivity grid over auto-rate
 (0–60%) and review minutes (1.5–4). The inputs other than auto-rate and LLM cost are assumptions, not measurements.
