@@ -200,7 +200,8 @@ for (const [name, body] of Object.entries(files)) {
     if (prev !== text) { diff++; process.stderr.write(`DIFF ${name}\n`); }
   } else writeFileSync(target, text);
 }
-if (!CHECK) writeFileSync(path.join(ROOT, "eval/data/demo_runs.json"), JSON.stringify(demo) + "\n");
+// Only the default run feeds the demo bundle; other sizes go to their own --out directory.
+if (!CHECK && OUT === path.join(ROOT, "results")) writeFileSync(path.join(ROOT, "eval/data/demo_runs.json"), JSON.stringify(demo) + "\n");
 console.log(JSON.stringify({ n: runs.length, llmF1: extraction.llm.microF1, baselineF1: extraction.baseline.microF1, live: llm.stats.live, cached: llm.stats.cached, costUsd: round(llm.stats.costUsd, 4), check: CHECK ? (diff ? "FAIL" : "PASS") : "written" }));
 if (CHECK && diff) process.exit(1);
 
