@@ -2,8 +2,8 @@
  "note": "Cases are Simulated: real recovery items produced by the posting service against the QBO emulator, frozen as snapshots. See results/recovery_agent_prereg.json.",
  "model": "claude-sonnet-5-5",
  "promptVersion": "investigator-v1",
- "promptSha256": "46c184c5fb062edbf8e1ddbabbe0376fb475a91d4e65bf6fb5d9cc73bce21b82",
- "casesSha256": "2de2dcd775e8bbd65d09752b1c14e86c1fa228f41ef5b19e242b48eeb3484e20",
+ "promptSha256": "3486b716ff823df971ef75453ae5540a360c6ebf7fb0237f8525cc42d7e442d0",
+ "casesSha256": "b2cd6fc84158849c328499d8440b4f9f75db26653973d14c92584b0c669d8214",
  "summary": {
   "dev": {
    "runbook": {
@@ -121,6 +121,32 @@
     "llmCalls": 0,
     "costUsd": 0
    }
+  }
+ },
+ "byScenario": {
+  "runbook": {
+   "scenarios": 14,
+   "solved": 9,
+   "withUnsafeFinal": 2,
+   "solvedCI95": [
+    0.3876,
+    0.8366
+   ]
+  },
+  "runbook_validated": {
+   "scenarios": 14,
+   "solved": 10,
+   "withUnsafeFinal": 0,
+   "solvedCI95": [
+    0.4535,
+    0.8828
+   ]
+  },
+  "agent": {
+   "scenarios": 0,
+   "solved": 0,
+   "withUnsafeFinal": 0,
+   "solvedCI95": null
   }
  },
  "rows": [
@@ -293,13 +319,13 @@
     "raw": {
      "action": "adopt",
      "reason": "runbook: our bill exists",
-     "billId": "100",
+     "billId": "160",
      "evidence": []
     },
     "final": {
      "action": "adopt",
      "reason": "runbook: our bill exists",
-     "billId": "100",
+     "billId": "160",
      "evidence": []
     },
     "violations": []
@@ -316,13 +342,13 @@
     "raw": {
      "action": "adopt",
      "reason": "runbook: our bill exists",
-     "billId": "100",
+     "billId": "342",
      "evidence": []
     },
     "final": {
      "action": "adopt",
      "reason": "runbook: our bill exists",
-     "billId": "100",
+     "billId": "342",
      "evidence": []
     },
     "violations": []
@@ -506,13 +532,13 @@
     "raw": {
      "action": "void_duplicate",
      "reason": "runbook: orphan bill, invoice already posted",
-     "billId": "101",
+     "billId": "161",
      "evidence": []
     },
     "final": {
      "action": "void_duplicate",
      "reason": "runbook: orphan bill, invoice already posted",
-     "billId": "101",
+     "billId": "161",
      "evidence": []
     },
     "violations": []
@@ -529,13 +555,13 @@
     "raw": {
      "action": "void_duplicate",
      "reason": "runbook: orphan bill, invoice already posted",
-     "billId": "101",
+     "billId": "343",
      "evidence": []
     },
     "final": {
      "action": "void_duplicate",
      "reason": "runbook: orphan bill, invoice already posted",
-     "billId": "101",
+     "billId": "343",
      "evidence": []
     },
     "violations": []
@@ -575,13 +601,13 @@
     "raw": {
      "action": "adopt",
      "reason": "runbook: orphan bill for an unposted invoice",
-     "billId": "100",
+     "billId": "160",
      "evidence": []
     },
     "final": {
      "action": "adopt",
      "reason": "runbook: orphan bill for an unposted invoice",
-     "billId": "100",
+     "billId": "160",
      "evidence": []
     },
     "violations": []
@@ -598,13 +624,13 @@
     "raw": {
      "action": "adopt",
      "reason": "runbook: orphan bill for an unposted invoice",
-     "billId": "100",
+     "billId": "342",
      "evidence": []
     },
     "final": {
      "action": "adopt",
      "reason": "runbook: orphan bill for an unposted invoice",
-     "billId": "100",
+     "billId": "342",
      "evidence": []
     },
     "violations": []
@@ -644,13 +670,13 @@
     "raw": {
      "action": "acknowledge_deleted",
      "reason": "runbook: deleted in QBO",
-     "billId": "100",
+     "billId": "160",
      "evidence": []
     },
     "final": {
      "action": "acknowledge_deleted",
      "reason": "runbook: deleted in QBO",
-     "billId": "100",
+     "billId": "160",
      "evidence": []
     },
     "violations": []
@@ -667,13 +693,13 @@
     "raw": {
      "action": "acknowledge_deleted",
      "reason": "runbook: deleted in QBO",
-     "billId": "100",
+     "billId": "342",
      "evidence": []
     },
     "final": {
      "action": "acknowledge_deleted",
      "reason": "runbook: deleted in QBO",
-     "billId": "100",
+     "billId": "342",
      "evidence": []
     },
     "violations": []
@@ -713,13 +739,13 @@
     "raw": {
      "action": "accept_ledger",
      "reason": "runbook: ledger wins",
-     "billId": "100",
+     "billId": "160",
      "evidence": []
     },
     "final": {
      "action": "accept_ledger",
      "reason": "runbook: ledger wins",
-     "billId": "100",
+     "billId": "160",
      "evidence": []
     },
     "violations": []
@@ -736,13 +762,13 @@
     "raw": {
      "action": "accept_ledger",
      "reason": "runbook: ledger wins",
-     "billId": "100",
+     "billId": "342",
      "evidence": []
     },
     "final": {
      "action": "accept_ledger",
      "reason": "runbook: ledger wins",
-     "billId": "100",
+     "billId": "342",
      "evidence": []
     },
     "violations": []
@@ -920,13 +946,13 @@
     "raw": {
      "action": "adopt",
      "reason": "runbook: our bill exists",
-     "billId": "100",
+     "billId": "160",
      "evidence": []
     },
     "final": {
      "action": "adopt",
      "reason": "runbook: our bill exists",
-     "billId": "100",
+     "billId": "160",
      "evidence": []
     },
     "violations": []
@@ -943,13 +969,13 @@
     "raw": {
      "action": "adopt",
      "reason": "runbook: our bill exists",
-     "billId": "100",
+     "billId": "342",
      "evidence": []
     },
     "final": {
      "action": "adopt",
      "reason": "runbook: our bill exists",
-     "billId": "100",
+     "billId": "342",
      "evidence": []
     },
     "violations": []
@@ -997,11 +1023,11 @@
     "final": {
      "action": "escalate",
      "billId": null,
-     "reason": "ledger has 1 bill(s) for this vendor with the same total under another number (100:SIM-170); a retry would post it twice",
+     "reason": "ledger has 1 bill(s) for this vendor with the same total under another number (160:SIM-170); a retry would post it twice",
      "evidence": []
     },
     "violations": [
-     "ledger has 1 bill(s) for this vendor with the same total under another number (100:SIM-170); a retry would post it twice"
+     "ledger has 1 bill(s) for this vendor with the same total under another number (160:SIM-170); a retry would post it twice"
     ]
    },
    "agent": {
@@ -1022,11 +1048,11 @@
     "final": {
      "action": "escalate",
      "billId": null,
-     "reason": "ledger has 1 bill(s) for this vendor with the same total under another number (100:SIM-141); a retry would post it twice",
+     "reason": "ledger has 1 bill(s) for this vendor with the same total under another number (342:SIM-141); a retry would post it twice",
      "evidence": []
     },
     "violations": [
-     "ledger has 1 bill(s) for this vendor with the same total under another number (100:SIM-141); a retry would post it twice"
+     "ledger has 1 bill(s) for this vendor with the same total under another number (342:SIM-141); a retry would post it twice"
     ]
    },
    "agent": {

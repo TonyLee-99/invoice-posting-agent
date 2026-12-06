@@ -6,7 +6,7 @@ import { sameContent } from "../worker.ts";
 
 /**
  * Everything the recovery investigator may read, and nothing it may write. Two implementations with the same
- * semantics: LiveSource (Postgres + QBO, used by the MCP server and the review desk) and SnapshotSource (a frozen
+ * semantics: LiveSource (Postgres + QBO, used by RecoveryDesk, the API's investigate route and the MCP server) and SnapshotSource (a frozen
  * case, used by the eval so agent runs replay deterministically).
  */
 export interface InvestigationSource {
@@ -17,14 +17,18 @@ export interface InvestigationSource {
   audit(invoiceId: number, limit: number): Promise<AuditView[]>;
   ledgerByDocNumber(docNumber: string): Promise<BillView[]>;
   ledgerBill(id: string): Promise<BillView | null>;
-  /** Bills of one vendor with the same total (to the cent), any DocNumber: finds hand-keyed copies with a typo'd number. */
-  ledgerSearch(vendorRef: string, totalAmt: number): Promise<BillView[]>;
+  /**
+   * Bills of one vendor with the same total (to the cent), any DocNumber: finds hand-keyed copies with a typo'd number.
+   * `complete` is false when the scan stopped before the end of the ledger; absence is then not established.
+   */
+  ledgerSearch(vendorRef: string, totalAmt: number): Promise<LedgerSearchResult>;
   /** Whether an authorized ledger read succeeds right now. */
   ledgerReadable(): Promise<boolean>;
   /** Milliseconds since the newest posting attempt of a job (null if none). */
   lastAttemptAgeMs(outboxId: number): Promise<number | null>;
 }
 
+export interface LedgerSearchResult { bills: BillView[]; complete: boolean; scanned: number }
 export interface ItemView { id: number; kind: string; invoiceId: number | null; outboxId: number | null; billId: string | null; detail: Record<string, unknown>; openedAt: string }
 export interface InvoiceView { id: number; status: string; vendor: string | null; invoiceNumber: string | null; invoiceDate: string | null; totalMinor: number | null; currency: string | null }
 export interface JobView {
@@ -63,7 +67,7 @@ export function sameAsJob(b: BillView, job: { docNumber: string; vendorRef: stri
 }
 
 export class LiveSource implements InvestigationSource {
-  constructor(private readonly db: Db, private readonly qbo: QboClient, private readonly itemId: number) {}
+  constructor(private readonly db: Db, private readonly qbo: QboClient, private readonly itemId: number, private readonly opts: { maxLedgerPages?: number } = {}) {}
 
   async item(): Promise<ItemView> {
     const r = (await this.db.query("select * from recovery_queue where id = $1", [this.itemId])).rows[0];
@@ -100,15 +104,19 @@ export class LiveSource implements InvestigationSource {
     const b = await this.qbo.getBill(id);
     return b ? billView(b) : null;
   }
-  async ledgerSearch(vendorRef: string, totalAmt: number): Promise<BillView[]> {
-    // QBO's query language has no vendor+amount index we can rely on; page the ledger in Id order (bounded).
+  async ledgerSearch(vendorRef: string, totalAmt: number): Promise<LedgerSearchResult> {
+    // QBO's query language has no vendor+amount index we can rely on; page the ledger in Id order (bounded). Hitting
+    // the bound is reported, never returned as "nothing found": the gate treats an incomplete search as unsafe.
     const out: BillView[] = [];
-    for (let start = 1, page = 0; page < 20; start += 100, page++) {
+    const maxPages = this.opts.maxLedgerPages ?? 100;
+    let scanned = 0;
+    for (let start = 1, page = 0; page < maxPages; start += 100, page++) {
       const bills = await this.qbo.listBills(start, 100);
+      scanned += bills.length;
       for (const b of bills) if (b.VendorRef.value === vendorRef && Math.abs(b.TotalAmt - totalAmt) < 0.005) out.push(billView(b));
-      if (bills.length < 100) break;
+      if (bills.length < 100) return { bills: out, complete: true, scanned };
     }
-    return out;
+    return { bills: out, complete: false, scanned };
   }
   async ledgerReadable(): Promise<boolean> {
     try {
@@ -166,7 +174,7 @@ export class SnapshotSource implements InvestigationSource {
   async audit(invoiceId: number, limit: number) { return this.s.audit.filter((a) => a.invoiceId === invoiceId).slice(-Math.min(Math.max(limit, 1), 50)).map(({ invoiceId: _i, ...a }) => a); }
   async ledgerByDocNumber(docNumber: string) { this.auth(); return this.s.ledger.filter((b) => b.docNumber === docNumber); }
   async ledgerBill(id: string) { this.auth(); return this.s.ledger.find((b) => b.id === id) ?? null; }
-  async ledgerSearch(vendorRef: string, totalAmt: number) { this.auth(); return this.s.ledger.filter((b) => b.vendorRef === vendorRef && Math.abs(b.totalAmt - totalAmt) < 0.005); }
+  async ledgerSearch(vendorRef: string, totalAmt: number) { this.auth(); return { bills: this.s.ledger.filter((b) => b.vendorRef === vendorRef && Math.abs(b.totalAmt - totalAmt) < 0.005), complete: true, scanned: this.s.ledger.length }; }
   async ledgerReadable() { return this.s.ledgerReadable; }
   async lastAttemptAgeMs(outboxId: number) { return this.s.lastAttemptAgeMs[String(outboxId)] ?? null; }
   private auth() {

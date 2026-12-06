@@ -23,6 +23,16 @@ export function connect(url = BASE_URL, max = 10): Db {
   return pool;
 }
 
+/**
+ * A pool whose every session runs as the ipa_readonly role (migration 005): the database itself refuses writes other
+ * than the token refresh. The connecting login must be a member of ipa_readonly.
+ */
+export function connectReadOnly(url = BASE_URL, max = 4): Db {
+  const pool = connect(url, max);
+  pool.on("connect", (c) => void c.query("set role ipa_readonly").catch(() => undefined));
+  return pool;
+}
+
 export async function migrate(db: Db): Promise<void> {
   await db.query("create table if not exists schema_migrations (name text primary key, applied_at timestamptz default now())");
   const done = new Set((await db.query<{ name: string }>("select name from schema_migrations")).rows.map((r) => r.name));

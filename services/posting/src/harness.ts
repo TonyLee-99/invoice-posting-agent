@@ -16,6 +16,8 @@ import { toMinor } from "@ipa/domain";
 
 export interface Harness {
   db: Db;
+  /** Connection string of the scratch database. */
+  url: string;
   emu: QboEmulator;
   qbo: QboClient;
   svc: PostingService;
@@ -50,6 +52,7 @@ export async function createHarness(opts: { emulator?: EmulatorOptions; requestT
   await svc.upsertPo({ poNumber: "PO-SIM-1", vendorId: SIM_VENDOR.vendorId, currency: "USD", kind: "services", status: "open", taxRate: null, freightAllowanceMinor: 0, lines: [{ lineNo: 1, description: "Maintenance service", quantity: 1_000_000, unitPrice: 1 }] });
   const h: Harness = {
     db,
+    url: scratch.url,
     emu,
     qbo: mkClient(),
     svc,

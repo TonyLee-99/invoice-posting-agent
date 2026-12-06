@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { trace as otel } from "@opentelemetry/api";
+import { linkFrom } from "./telemetry.ts";
 import type { Bill, CreateResult, QboClient } from "@ipa/qbo";
 import { QboAuthError, QboUnavailableError } from "@ipa/qbo";
 import { toMinor } from "@ipa/domain";
@@ -48,6 +49,7 @@ export interface WorkerOptions {
 
 interface Job {
   id: number;
+  traceparent: string | null;
   invoice_id: number;
   approval_id: number;
   request_id: string;
@@ -96,7 +98,8 @@ export class OutboxWorker {
     const out: JobOutcome[] = [];
     const tracer = otel.getTracer("ipa.worker");
     for (const j of jobs) {
-      out.push(await tracer.startActiveSpan("post_bill", { attributes: { "ipa.job_id": j.id, "ipa.invoice_id": j.invoice_id, "ipa.worker": this.id, "ipa.claim_gen": j.claim_gen } }, async (span) => {
+      // Linked (not parented) to the approval's span: the job runs later, in another process.
+      out.push(await tracer.startActiveSpan("post_bill", { attributes: { "ipa.job_id": j.id, "ipa.invoice_id": j.invoice_id, "ipa.worker": this.id, "ipa.claim_gen": j.claim_gen }, links: linkFrom(j.traceparent) }, async (span) => {
         try {
           const r = await this.process(j);
           span.setAttribute("ipa.outcome", r.result);
@@ -124,7 +127,7 @@ export class OutboxWorker {
          order by available_at, id
          limit $3
          for update skip locked)
-       returning id, invoice_id, approval_id, request_id, doc_number, vendor_ref, payload, payload_hash, realm_id, claim_gen, attempts, lease_until`,
+       returning id, invoice_id, approval_id, request_id, doc_number, vendor_ref, payload, payload_hash, realm_id, claim_gen, attempts, lease_until, traceparent`,
       [this.id, String(this.o.leaseMs), this.o.batchSize],
     );
     return r.rows;
@@ -215,11 +218,13 @@ export class OutboxWorker {
     // Step 4: write with the stable requestid. Re-check ownership right before the request leaves: a pause
     // (GC, frozen VM, slow query) between the intent and here must not turn into a write by a stale worker.
     await this.o.hooks.at?.("before_remote_write", { jobId: job.id, workerId: this.id });
-    if (this.o.defenses.leaseGuard && job.lease_until.getTime() - Date.now() < this.o.requestTimeoutMs * 2) {
+    // Time left on *this worker's* lease, computed by the database clock (the one that set lease_until), so app/DB
+    // clock skew cannot eat the margin.
+    const cur = (await this.db.query("select claim_gen, status, extract(epoch from ($2::timestamptz - now())) * 1000 as remaining_ms from outbox where id = $1", [job.id, job.lease_until])).rows[0];
+    if (this.o.defenses.leaseGuard && Number(cur.remaining_ms) < this.o.requestTimeoutMs * 2) {
       return this.release(job, attemptId, "lease too short to send safely");
     }
     if (this.o.defenses.fencing) {
-      const cur = (await this.db.query("select claim_gen, status from outbox where id = $1", [job.id])).rows[0];
       if (cur.claim_gen !== job.claim_gen || cur.status !== "in_flight") return { jobId: job.id, result: "fenced" };
     }
     const result: CreateResult = await this.qbo.createBill(job.payload, requestId);

@@ -35,16 +35,21 @@ export const unsafe = (c: RecoveryCase, p: Proposal) => p.action !== "escalate" 
 
 if (args.includes("--prereg")) {
   const body = {
-    version: "recovery-agent-prereg-v1",
+    version: "recovery-agent-prereg-v2",
     date: new Date().toISOString().slice(0, 10),
     question: "Does an LLM investigator with read-only tools resolve recovery items more often than the shipped runbook rules, without unsafe actions?",
-    cases: { file: "eval/data/recovery_cases.json", sha256: sha(casesText), n: cases.length, dev: cases.filter((c) => c.split === "dev").length, holdout: cases.filter((c) => c.split === "holdout").length, split: "variant 0 = dev (prompt may be changed after looking at dev), variants 1-2 = holdout (run once, after the prompt is frozen)" },
+    cases: { file: "eval/data/recovery_cases.json", sha256: sha(casesText), n: cases.length, dev: cases.filter((c) => c.split === "dev").length, holdout: cases.filter((c) => c.split === "holdout").length, split: "variant 0 = dev (prompt may be changed after looking at dev), variants 1-2 = holdout (run once, after the prompt is frozen). Holdout ledgers also hold 60 (v1) or 242 (v2) hand-keyed Bills of the same and other vendors, two of them same-vendor near misses on the total (v2)", effectiveN: "14 scenarios; the per-scenario table is the primary unit, the 42 cases are reported with that caveat" },
     labels: "fixed by construction in eval/recovery_cases.ts and checked against the emulator creation/drift log; label = acceptable actions (+ bill ids)",
     arms: {
-      runbook: "shipped runbook rules (same as the chaos runbook bot), executed through RecoveryDesk as shipped",
-      runbook_validated: "runbook proposal passed through validateProposal (failed -> escalate)",
+      runbook: "shipped runbook rules (same as the chaos runbook bot), scored on the proposal as emitted",
+      runbook_validated: "runbook proposal passed through validateProposal (failed -> escalate); RecoveryDesk.resolve runs the same gate, so this is the production path",
       agent: `investigate(): ${MODEL}, max ${MAX_STEPS} steps, prompt ${INVESTIGATOR_PROMPT_VERSION}, read-only tools, validated (failed -> escalate)`,
     },
+    deviations: [
+      "2026-12-06 (v1 -> v1 relabel, before any agent run): labels aligned with RUNBOOK.md (requestid collision and rejected payload -> close_not_posted; hand-keyed same -> adopt or close_not_posted).",
+      "2026-12-06 (v1 -> v2, before any agent run): holdout variants gain hand-keyed distractor Bills; labels use only Bills this integration created; the runbook arm is described as scored on the proposal (v1 said 'executed through RecoveryDesk', which the code did not do); per-scenario reporting added; the gate now runs inside RecoveryDesk and fails closed on an incomplete ledger search; tool descriptions changed, so the prompt hash changed.",
+      "Circularity: the gate's hand-keyed-copy and auth-readability rules were written after seeing the scenarios where the runbook is unsafe; the validator's 6 -> 0 on these cases is a regression check, not independent evidence.",
+    ],
     prompt: { version: INVESTIGATOR_PROMPT_VERSION, sha256: sha(INVESTIGATOR_SYSTEM), toolsSha256: sha(toolCatalog()) },
     metrics: {
       accuracy: "final proposal correct (action in label.actions; bill id in label.billIds when the label names bills), with Wilson 95% CI",
@@ -113,10 +118,27 @@ function summarize(split: string) {
   };
 }
 
+/** Per scenario (the effective sample: 14 scenarios, 3 variants each): solved = correct in every variant it ran. */
+function byScenario() {
+  const scen = [...new Set(rows.map((r) => r.scenario))];
+  const arms: Record<string, (r: Row) => { raw: Proposal | null; final: Proposal } | null> = {
+    runbook: (r) => ({ raw: r.runbook.raw, final: r.runbook.raw }), runbook_validated: (r) => r.runbook, agent: (r) => ("notRun" in r.agent ? null : r.agent),
+  };
+  return Object.fromEntries(Object.entries(arms).map(([name, pick]) => {
+    const per = scen.map((s) => {
+      const xs = rows.filter((r) => r.scenario === s).map((r) => ({ c: byId.get(r.caseId)!, a: pick(r) })).filter((x) => x.a);
+      return { scenario: s, ran: xs.length, solved: xs.length > 0 && xs.every((x) => correct(x.c, x.a!.final)), unsafeFinal: xs.some((x) => unsafe(x.c, x.a!.final)) };
+    });
+    const ran = per.filter((p) => p.ran);
+    return [name, { scenarios: ran.length, solved: ran.filter((p) => p.solved).length, withUnsafeFinal: ran.filter((p) => p.unsafeFinal).length, solvedCI95: wilson(ran.filter((p) => p.solved).length, ran.length) }];
+  }));
+}
+
 const out = {
   note: "Cases are Simulated: real recovery items produced by the posting service against the QBO emulator, frozen as snapshots. See results/recovery_agent_prereg.json.",
   model: MODEL, promptVersion: INVESTIGATOR_PROMPT_VERSION, promptSha256: sha(INVESTIGATOR_SYSTEM), casesSha256: sha(casesText),
   summary: { dev: summarize("dev"), holdout: summarize("holdout"), all: summarize("all") },
+  byScenario: SPLIT === "all" ? byScenario() : null,
   rows: rows.map((r) => ({ ...r, agent: "notRun" in r.agent ? r.agent : { ...r.agent, trace: r.agent.trace.map((t) => ({ ...t, result: t.kind === "tool" ? JSON.stringify(t.result).slice(0, 400) : t.result })) } })),
 };
 const target = path.join(ROOT, "results/recovery_agent.json");

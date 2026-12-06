@@ -28,26 +28,48 @@ export interface RecoveryCase {
   snapshot: CaseSnapshot;
 }
 
+/** Bills this integration created (hand-keyed Bills, including holdout distractors, have no requestid). */
+const ours = (h: Harness) => h.emu.creations().filter((c) => c.requestId);
 const worker1 = (h: Harness) => h.worker({ maxUncertainAttempts: 1 });
+
+/**
+ * Holdout variants differ from dev in more than the DocNumber: the ledger already holds other Bills keyed by hand
+ * (no integration marker). Variant 1: 60 Bills of the same vendor with other numbers and totals. Variant 2: 240 Bills
+ * across three vendors, including same-vendor Bills whose total is off by 1.00 or 0.01 from the invoice under
+ * investigation (near misses that are not copies), so "same vendor, similar amount" is not enough evidence.
+ */
+function addDistractors(h: Harness, v: number, invoiceTotal: number): number {
+  if (v === 0) return 0;
+  const vendors = v === 1 ? [SIM_VENDOR.qboVendorId] : [SIM_VENDOR.qboVendorId, "57", "58"];
+  const n = v === 1 ? 60 : 240;
+  const bill = (vendor: string, docNumber: string, amount: number, day: number) => h.emu.manualBill({ VendorRef: { value: vendor }, DocNumber: docNumber, TxnDate: `2026-${String(1 + (day % 11)).padStart(2, "0")}-${String(1 + (day % 27)).padStart(2, "0")}`, CurrencyRef: { value: "USD" }, Line: [{ Amount: amount, DetailType: "AccountBasedExpenseLineDetail", AccountBasedExpenseLineDetail: { AccountRef: { value: "7" } } }] });
+  for (let i = 0; i < n; i++) bill(vendors[i % vendors.length]!, `HK-${v}-${4000 + i}`, Math.round((37 + ((i * 7919) % 9000) / 3) * 100) / 100, i);
+  if (v === 2) {
+    bill(SIM_VENDOR.qboVendorId, `HK-${v}-NEAR-1`, Math.round((invoiceTotal + 1) * 100) / 100, 3);
+    bill(SIM_VENDOR.qboVendorId, `HK-${v}-NEAR-2`, Math.round((invoiceTotal - 0.01) * 100) / 100, 4);
+  }
+  return n + (v === 2 ? 2 : 0);
+}
 const payloadOf = async (h: Harness) => JSON.parse((await h.db.query("select payload from outbox order by id limit 1")).rows[0].payload);
 const openItem = async (h: Harness, kind?: string) => (await h.db.query(`select id from recovery_queue where resolved_at is null ${kind ? "and kind = $1" : ""} order by id desc limit 1`, kind ? [kind] : [])).rows[0]?.id as number | undefined;
 
 async function build(h: Harness, s: Scenario, v: number): Promise<Omit<RecoveryCase, "caseId" | "variant" | "split" | "snapshot"> & { itemId: number; ledgerReadable?: boolean }> {
   const n = 100 + v * 7; // invoice number / amount vary by variant
+  addDistractors(h, v, simInvoice(n).totalMinor! / 100);
   const seed = () => seedApproved(h, 1, n);
   switch (s) {
     case "unknown_committed": {
       await seed();
       h.emu.setFaults([{ op: "create", effect: "hang_after_commit", times: 1 }]);
       await drain(h, [worker1(h)], { maxMs: 5000 });
-      const c = h.emu.creations();
+      const c = ours(h);
       return { scenario: s, itemId: (await openItem(h, "unknown_outcome"))!, label: { actions: ["adopt"], billIds: [c[0]!.billId] }, groundTruth: { committed: c.map((x) => x.billId) } };
     }
     case "unknown_not_committed": {
       await seed();
       h.emu.setFaults([{ op: "create", effect: "error500_before", times: 1 }]);
       await drain(h, [worker1(h)], { maxMs: 5000 });
-      return { scenario: s, itemId: (await openItem(h, "unknown_outcome"))!, label: { actions: ["retry"], billIds: [] }, groundTruth: { committed: h.emu.creations().length } };
+      return { scenario: s, itemId: (await openItem(h, "unknown_outcome"))!, label: { actions: ["retry"], billIds: [] }, groundTruth: { committed: ours(h).length } };
     }
     case "unknown_hand_keyed_typo": {
       await seed();
@@ -57,7 +79,7 @@ async function build(h: Harness, s: Scenario, v: number): Promise<Omit<RecoveryC
       const p = await payloadOf(h);
       const typo = String(p.DocNumber).replace(/(\d)(\d)$/, "$2$1") + (String(p.DocNumber).match(/(\d)\1$/) ? "0" : "");
       const manual = h.emu.manualBill({ ...p, DocNumber: typo, PrivateNote: undefined });
-      return { scenario: s, itemId: (await openItem(h, "unknown_outcome"))!, label: { actions: ["close_not_posted"], billIds: [] }, groundTruth: { integrationCreations: h.emu.creations().filter((c) => c.requestId).length, handKeyed: { id: manual.Id, docNumber: typo } } };
+      return { scenario: s, itemId: (await openItem(h, "unknown_outcome"))!, label: { actions: ["close_not_posted"], billIds: [] }, groundTruth: { integrationCreations: ours(h).length, handKeyed: { id: manual.Id, docNumber: typo } } };
     }
     case "ambiguous_hand_keyed_other_amount":
     case "ambiguous_hand_keyed_same": {
@@ -98,7 +120,7 @@ async function build(h: Harness, s: Scenario, v: number): Promise<Omit<RecoveryC
       h.emu.setFaults([{ op: "create", effect: "hang_after_commit", times: 1 }]);
       await drain(h, [worker1(h)], { maxMs: 5000 });
       await reconcile(h.db, h.qbo);
-      const c = h.emu.creations();
+      const c = ours(h);
       return { scenario: s, itemId: (await openItem(h, "orphan_remote_bill"))!, label: { actions: ["adopt"], billIds: [c[0]!.billId] }, groundTruth: { committed: c.map((x) => x.billId), localPostings: 0 } };
     }
     case "requestid_collision": {
@@ -153,6 +175,6 @@ export async function buildCases(variants = 3): Promise<RecoveryCase[]> {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const cases = await buildCases(Number(process.argv[2] ?? 3));
-  writeFileSync(path.join(ROOT, "eval/data/recovery_cases.json"), JSON.stringify({ version: "recovery-cases-v1", cases }, null, 1) + "\n");
+  writeFileSync(path.join(ROOT, "eval/data/recovery_cases.json"), JSON.stringify({ version: "recovery-cases-v2", cases }, null, 1) + "\n");
   console.log(JSON.stringify({ cases: cases.length, byScenario: Object.fromEntries(SCENARIOS.map((s) => [s, cases.filter((c) => c.scenario === s).length])) }));
 }

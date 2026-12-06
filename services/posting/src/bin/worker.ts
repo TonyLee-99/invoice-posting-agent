@@ -1,10 +1,13 @@
 // Outbox worker process: `tsx services/posting/src/bin/worker.ts`. Config from env (see src/config.ts).
+// IPA_TRACE_FILE=<path> writes its post_bill spans (linked to the approval's trace) as JSONL.
 // WORKER_PAUSE_AT=<crash point> makes it print "PAUSED <point>" and hang there (used by the SIGKILL test).
 import { connect } from "../db.ts";
 import { qboFromEnv } from "../config.ts";
 import type { CrashPoint } from "../worker.ts";
 import { OutboxWorker } from "../worker.ts";
+import { startTracing } from "../telemetry.ts";
 
+const stopTracing = process.env.IPA_TRACE_FILE ? startTracing(process.env.IPA_TRACE_FILE, "ipa-worker") : null;
 const db = connect(process.env.DATABASE_URL);
 const pauseAt = process.env.WORKER_PAUSE_AT as CrashPoint | undefined;
 const worker = new OutboxWorker(db, qboFromEnv(db), {
@@ -41,3 +44,4 @@ while (!stopping) {
   }
 }
 await db.end();
+await stopTracing?.();

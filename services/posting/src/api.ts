@@ -12,6 +12,10 @@ import { AuthError, authenticate, requireRole } from "./auth.ts";
 import { reconcile } from "./reconcile.ts";
 import type { Resolution } from "./recovery.ts";
 import { RecoveryDesk } from "./recovery.ts";
+import type { LLMClient } from "@ipa/llm";
+import { LiveSource } from "./investigator/source.ts";
+import { runbookProposal, toResolution, validateProposal } from "./investigator/proposal.ts";
+import { investigate } from "./investigator/agent.ts";
 
 export interface ApiDeps {
   db: Db;
@@ -28,6 +32,10 @@ export interface ApiDeps {
   logger?: boolean;
   /** Readiness probe beyond the DB: e.g. "worker heartbeat recent". */
   ready?: () => Promise<{ ok: boolean; detail: Record<string, unknown> }>;
+  /** RecoveryDesk quiet period (default 120 s; tests use 0). */
+  recoveryQuietPeriodMs?: number;
+  /** LLM for the recovery investigator; without it the investigate route returns the runbook rules' proposal only. */
+  investigator?: { llm: LLMClient; model?: string };
 }
 
 export async function listInvoices(db: Db, status?: string) {
@@ -67,8 +75,10 @@ export function buildApi(d: ApiDeps) {
   app.setErrorHandler((err: Error & { status?: number; statusCode?: number; code?: string }, req, reply) => {
     if (err instanceof ZodError) return reply.status(400).send({ error: "invalid request", issues: err.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.message}`) });
     const status = err instanceof AuthError ? err.status : err.status ?? err.statusCode ?? (err.code === "23505" ? 409 : 500);
-    if (status >= 500) req.log.error({ err }, "request failed");
-    return reply.status(status).send({ error: status >= 500 ? "internal error" : err.message });
+    if (status >= 500 || err.code) req.log.error({ err }, "request failed");
+    // Database errors (they carry a SQLSTATE code) are not echoed: their text names tables and constraints.
+    const message = status >= 500 ? "internal error" : err.code === "23505" ? "conflicts with an existing record" : err.message;
+    return reply.status(status).send({ error: message });
   });
   const origins = new Set(d.corsOrigins ?? []);
   app.addHook("onRequest", async (req, reply) => {
@@ -164,8 +174,24 @@ export function buildApi(d: ApiDeps) {
   app.post("/api/recovery/:id/resolve", async (req) => {
     const p = who(req, "controller");
     const id = Id.parse(req.params).id;
-    await new RecoveryDesk(d.db, d.qbo).resolve(id, ResolutionBody.parse(req.body) as Resolution, p.user);
+    await new RecoveryDesk(d.db, d.qbo, { quietPeriodMs: d.recoveryQuietPeriodMs }).resolve(id, ResolutionBody.parse(req.body) as Resolution, p.user);
     return { ok: true };
+  });
+  // Read-only: what the runbook rules (and the LLM investigator, when configured) propose, each with the gate's
+  // verdict and the RecoveryDesk call a controller would make. Nothing executes here.
+  app.post("/api/recovery/:id/investigate", async (req) => {
+    who(req, "approver");
+    const id = Id.parse(req.params).id;
+    const src = new LiveSource(d.db, d.qbo, id);
+    const item = await src.item();
+    const gate = { quietPeriodMs: d.recoveryQuietPeriodMs };
+    const rules = await runbookProposal(src);
+    const out: Record<string, unknown> = { item, rules: { proposal: rules, validation: await validateProposal(src, rules, gate), execute: toResolution(rules, item) } };
+    if (d.investigator) {
+      const inv = await investigate(src, d.investigator.llm, { model: d.investigator.model });
+      out.agent = { proposal: inv.proposal, raw: inv.raw, validation: inv.validation, execute: toResolution(inv.proposal, item), steps: inv.steps, trace: inv.trace, costUsd: inv.costUsd };
+    } else out.agent = null;
+    return out;
   });
   app.get("/api/audit", async (req) => {
     who(req, "clerk");

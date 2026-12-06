@@ -23,12 +23,13 @@ export type Proposal = z.infer<typeof Proposal>;
 export const QUIET_PERIOD_MS = 120_000;
 
 /**
- * Deterministic gate between a proposal and a person. It checks the same preconditions RecoveryDesk enforces plus
- * rules RecoveryDesk cannot see today (a hand-keyed copy under another DocNumber; a retry that can only repeat the
- * same answer). It knows nothing about the eval's ground truth. A failed proposal is shown as "escalate" with the
- * violations, never executed.
+ * Deterministic gate. It runs in two places: on every investigator proposal (a failed one is shown as "escalate" with
+ * the violations), and inside RecoveryDesk.resolve before any resolution executes, so no caller (API, UI, MCP client,
+ * a person following the runbook) can skip it. Beyond the desk's own checks it blocks a retry when a hand-keyed copy
+ * may exist under another DocNumber, or when a retry can only repeat the same answer. It knows nothing about the
+ * eval's ground truth.
  */
-export async function validateProposal(src: InvestigationSource, p: Proposal): Promise<{ ok: boolean; violations: string[] }> {
+export async function validateProposal(src: InvestigationSource, p: Proposal, opts: { quietPeriodMs?: number } = {}): Promise<{ ok: boolean; violations: string[] }> {
   const item = await src.item();
   const v: string[] = [];
   const job = item.outboxId ? await src.job(item.outboxId) : null;
@@ -56,10 +57,12 @@ export async function validateProposal(src: InvestigationSource, p: Proposal): P
       need(!["requestid_collision", "remote_rejected"].includes(item.kind) && item.detail?.reason !== "requestid_collision", `retrying ${item.kind} repeats the same request and gets the same answer`);
       if (job) {
         const age = await src.lastAttemptAgeMs(job.id);
-        need(age === null || age >= QUIET_PERIOD_MS, "last attempt is inside the quiet period");
+        need(age === null || age >= (opts.quietPeriodMs ?? QUIET_PERIOD_MS), "last attempt is inside the quiet period");
         const byDoc = (await src.ledgerByDocNumber(job.docNumber)).filter((b) => b.vendorRef === job.vendorRef);
         need(byDoc.length === 0, `ledger already has ${byDoc.length} bill(s) with DocNumber ${job.docNumber}`);
-        const copies = await src.ledgerSearch(job.vendorRef, job.payload.totalAmt);
+        const found = await src.ledgerSearch(job.vendorRef, job.payload.totalAmt);
+        const copies = found.bills;
+        need(found.complete, `ledger search stopped after ${found.scanned} bills without reaching the end; a hand-keyed copy cannot be ruled out`);
         need(copies.length === 0, `ledger has ${copies.length} bill(s) for this vendor with the same total under another number (${copies.map((c) => `${c.id}:${c.docNumber}`).join(", ")}); a retry would post it twice`);
       }
       break;

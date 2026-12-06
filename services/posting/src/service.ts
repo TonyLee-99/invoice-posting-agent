@@ -9,6 +9,7 @@ import type { AccountMap } from "./payload.ts";
 import { buildBill } from "./payload.ts";
 import type { InvoiceStatus } from "./transitions.ts";
 import { ConflictError, NotFoundError, audit, setStatus } from "./transitions.ts";
+import { currentTraceparent, inSpan } from "./telemetry.ts";
 
 /** Namespace for deterministic requestids (UUIDv5 of the idempotency key). */
 const REQUEST_ID_NS = "6f1d3c2a-8c43-4b7e-9e7a-2f3b1d9c0a55";
@@ -28,6 +29,7 @@ export interface IngestInput {
 export interface InvoiceRow {
   id: number;
   status: InvoiceStatus;
+  source_sha256: string | null;
   fields: InvoiceFields;
   content_hash: string;
   version: number;
@@ -172,6 +174,9 @@ export class PostingService {
       const ref = await this.referenceData(tx);
       const vendor = resolveVendor(fields, ref.vendors);
       const numberNorm = normalizeInvoiceNumber(fields.invoiceNumber);
+      // Identity locks before the duplicate check (same order as ingest: file, then vendor|number), so two copies
+      // finishing extraction together are serialized: the second sees the first and is rejected as its duplicate.
+      await this.identityLocks(tx, sha, vendor?.vendorId ?? null, numberNorm);
       const dup = await this.findDuplicate(tx, id, vendor?.vendorId ?? null, numberNorm, sha);
       const meta = { ...(input.extractionMeta ?? {}), confidence: input.confidence };
       await tx.query("update invoices set parsed_text = $2, extracted = $3, extraction_meta = $4, fields = $5, content_hash = $6 where id = $1", [id, input.parsedText ?? null, JSON.stringify(input.extracted ?? null), JSON.stringify(meta), JSON.stringify(fields), contentHash(fields)]);
@@ -182,7 +187,6 @@ export class PostingService {
         await tx.query("update invoices set match = $2, decision = 'REJECT', vendor_id = $3, invoice_number_norm = $4 where id = $1", [id, JSON.stringify({ ...m, route: r, duplicateOf: dup.id }), vendor?.vendorId ?? null, numberNorm || null]);
         return { id, decision: "REJECT", status: "REJECTED" as InvoiceStatus };
       }
-      if (vendor && numberNorm) await tx.query("select pg_advisory_xact_lock(hashtext($1))", [`${vendor.vendorId}|${numberNorm}`]);
       await tx.query("update invoices set vendor_id = $2, invoice_number_norm = $3 where id = $1", [id, vendor?.vendorId ?? null, numberNorm || null]);
       await setStatus(tx, id, "EXTRACTED", actor, "extracted", { model: input.extractionMeta?.model ?? null });
       return this.matchAndRoute(tx, id, fields, input.confidence, actor, false);
@@ -199,6 +203,12 @@ export class PostingService {
       await setStatus(tx, id, "NEEDS_REVIEW", actor, "extraction_failed", { error: error.slice(0, 500) });
       return { id, decision: "NEEDS_REVIEW", status: "NEEDS_REVIEW" as InvoiceStatus };
     });
+  }
+
+  /** Transaction-scoped locks on an invoice's identity: the source file, then vendor + normalized number. */
+  private async identityLocks(tx: Tx, sha: string | null | undefined, vendorId: string | null, numberNorm: string): Promise<void> {
+    if (sha) await tx.query("select pg_advisory_xact_lock(hashtext($1))", [`file|${sha}`]);
+    if (vendorId && numberNorm) await tx.query("select pg_advisory_xact_lock(hashtext($1))", [`${vendorId}|${numberNorm}`]);
   }
 
   /** Same vendor + normalized number, or the identical file, among live invoices other than `id`. */
@@ -222,7 +232,7 @@ export class PostingService {
       const ref = await this.referenceData(tx);
       const vendor = resolveVendor(fields, ref.vendors);
       const numberNorm = normalizeInvoiceNumber(fields.invoiceNumber);
-      if (vendor && numberNorm) await tx.query("select pg_advisory_xact_lock(hashtext($1))", [`${vendor.vendorId}|${numberNorm}`]);
+      await this.identityLocks(tx, input.sourceSha256 ?? null, vendor?.vendorId ?? null, numberNorm);
       // The identical file uploaded again is the same invoice, whatever the extraction read this time.
       const dup = await this.findDuplicate(tx, 0, vendor?.vendorId ?? null, numberNorm, input.sourceSha256);
       const meta = { ...(input.extractionMeta ?? {}), confidence: input.confidence };
@@ -288,9 +298,9 @@ export class PostingService {
     const requestId = uuidv5(`${installation}:${key}`, REQUEST_ID_NS);
     const built = buildBill(inv.fields as InvoiceFields, { qboVendorId: inv.qbo_vendor_id, requestId, ...(this.opts.accounts ? { accounts: this.opts.accounts } : {}) });
     await tx.query(
-      `insert into outbox (invoice_id, approval_id, idempotency_key, request_id, realm_id, doc_number, vendor_ref, payload, payload_hash, status)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending')`,
-      [invoiceId, approvalId, key, requestId, this.opts.realmId, built.docNumber, inv.qbo_vendor_id, built.payload, built.payloadHash],
+      `insert into outbox (invoice_id, approval_id, idempotency_key, request_id, realm_id, doc_number, vendor_ref, payload, payload_hash, status, traceparent)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending',$10)`,
+      [invoiceId, approvalId, key, requestId, this.opts.realmId, built.docNumber, inv.qbo_vendor_id, built.payload, built.payloadHash, currentTraceparent()],
     );
     await audit(tx, { invoiceId, actor: approver, action: "approval_created", detail: { approvalId, contentHash: inv.content_hash, requestId } });
     return approvalId;
@@ -300,21 +310,22 @@ export class PostingService {
 
   /** Human approval. `expectedContentHash` is the hash the reviewer saw; a stale view is refused. */
   async approve(invoiceId: number, actor: string, expectedContentHash: string): Promise<void> {
-    await withTx(this.db, async (tx) => {
+    await inSpan("approve_invoice", { "ipa.invoice_id": invoiceId }, () => withTx(this.db, async (tx) => {
       const inv = await this.lock(tx, invoiceId);
       if (inv.status !== "NEEDS_REVIEW") throw new ConflictError(`cannot approve from ${inv.status}`);
       if (inv.content_hash !== expectedContentHash) throw new ConflictError("invoice changed since it was displayed; reload and review again");
-      // Four eyes: whoever uploaded the invoice or made its latest edit cannot be the one who approves it.
-      const touched = (await tx.query("select distinct on (action) action, actor from audit_log where invoice_id = $1 and action in ('received', 'edit') order by action, id desc", [invoiceId])).rows as { action: string; actor: string }[];
-      const own = touched.find((t) => t.actor === actor);
-      if (own) throw new ConflictError(own.action === "edit" ? "the person who made the latest edit cannot approve it; another approver must" : "the person who uploaded the invoice cannot approve it; another approver must");
+      // Four eyes: whoever uploaded the invoice or authored any edit to it cannot approve it. Not only the latest edit:
+      // otherwise a second person's trivial edit would let the first approve their own amount change. The invoice row
+      // lock (held by edit() too) makes this check and the approval atomic with respect to edits.
+      const own = (await tx.query("select action from audit_log where invoice_id = $1 and actor = $2 and action in ('received', 'edit') order by id desc limit 1", [invoiceId, actor])).rows[0] as { action: string } | undefined;
+      if (own) throw new ConflictError(own.action === "edit" ? "you edited this invoice, so you cannot approve it; another approver must" : "the person who uploaded the invoice cannot approve it; another approver must");
       // Re-check matching under the PO lock: another invoice may have consumed the receipt meanwhile.
       const m = await this.matchLocked(tx, invoiceId, inv.fields, false);
       const blocking = m.discrepancies.filter((d) => (["qty_over_received", "qty_over_ordered"].includes(d.code) && Number(d.facts.reservedByOthers ?? 0) > 0) || (d.code === "amount_over_po" && Number(d.facts.billedByOthers ?? 0) > 0));
       if (blocking.length) throw new ConflictError("the PO quantity or amount is already reserved by another approved invoice");
       await setStatus(tx, invoiceId, "APPROVED", actor, "approve", { contentHash: inv.content_hash });
       await this.createApproval(tx, invoiceId, actor, m);
-    });
+    }));
   }
 
   async reject(invoiceId: number, actor: string, reason: string): Promise<void> {
@@ -336,6 +347,15 @@ export class PostingService {
       if (expectedVersion !== undefined && expectedVersion !== inv.version) throw new ConflictError("invoice was edited by someone else; reload");
       const next = InvoiceFieldsSchema.parse({ ...inv.fields, ...patch });
       const hash = contentHash(next);
+      // An edit must not turn a duplicate into a live invoice: same file, or same vendor + number as a live one.
+      {
+        const ref0 = await this.referenceData(tx);
+        const v0 = resolveVendor(next, ref0.vendors);
+        const n0 = normalizeInvoiceNumber(next.invoiceNumber);
+        await this.identityLocks(tx, inv.source_sha256, v0?.vendorId ?? null, n0);
+        const dup = await this.findDuplicate(tx, invoiceId, v0?.vendorId ?? null, n0, inv.source_sha256);
+        if (dup) throw new ConflictError(`this is a duplicate of invoice ${dup.id} (${dup.by === "same_file" ? "the same file" : "same vendor and invoice number"}); edit or reject that one instead`);
+      }
       const voided = await tx.query<{ id: number }>("update approvals set voided_at = now(), void_reason = 'edited' where invoice_id = $1 and voided_at is null returning id", [invoiceId]);
       if (voided.rows.length) {
         await tx.query("update po_line_reservations set active = false where approval_id = any($1)", [voided.rows.map((r) => r.id)]);

@@ -19,7 +19,7 @@ export const TOOLS: ToolDef[] = [
   { name: "get_audit", description: "The invoice's audit trail, oldest first.", args: z.object({ invoice_id: z.number().int(), limit: z.number().int().min(1).max(50).default(20) }), run: (s, a) => s.audit(a.invoice_id as number, (a.limit as number) ?? 20) },
   { name: "ledger_by_doc_number", description: "QBO Bills with exactly this DocNumber (any vendor). markerRequestId is set on Bills this integration created.", args: z.object({ doc_number: z.string().min(1) }), run: (s, a) => s.ledgerByDocNumber(a.doc_number as string) },
   { name: "ledger_bill", description: "One QBO Bill by Id, or null if it does not exist (deleted).", args: z.object({ bill_id: z.string().min(1) }), run: (s, a) => s.ledgerBill(a.bill_id as string) },
-  { name: "ledger_search", description: "QBO Bills of a vendor with the same total under any DocNumber: finds copies keyed by hand with a different or mistyped number.", args: z.object({ vendor_ref: z.string().min(1), total_amt: z.number() }), run: (s, a) => s.ledgerSearch(a.vendor_ref as string, a.total_amt as number) },
+  { name: "ledger_search", description: "QBO Bills of a vendor with the same total under any DocNumber: finds copies keyed by hand with a different or mistyped number. complete=false means the scan stopped early and absence is not established.", args: z.object({ vendor_ref: z.string().min(1), total_amt: z.number() }), run: (s, a) => s.ledgerSearch(a.vendor_ref as string, a.total_amt as number) },
   {
     name: "compare_bill_to_job", description: "Field-by-field comparison of a ledger Bill against the job's approved payload (vendor, DocNumber, date, currency, line amounts and accounts) and whether the Bill carries this job's marker.",
     args: z.object({ bill_id: z.string().min(1), outbox_id: z.number().int() }),
@@ -45,6 +45,12 @@ export async function runTool(src: InvestigationSource, name: string, rawArgs: u
   const a = t.args.safeParse(rawArgs ?? {});
   if (!a.success) return { error: `bad arguments for ${name}: ${a.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}` };
   try {
+    // Local reads are scoped to the item under investigation: only its own invoice and posting job. Ledger reads are
+    // realm-wide by design (finding a copy under another number is the point).
+    const scope = await src.item();
+    const args = a.data as Record<string, unknown>;
+    if (args.invoice_id !== undefined && args.invoice_id !== scope.invoiceId) return { error: `invoice ${args.invoice_id} is outside this recovery item (its invoice is ${scope.invoiceId ?? "none"})` };
+    if (args.outbox_id !== undefined && args.outbox_id !== scope.outboxId) return { error: `posting job ${args.outbox_id} is outside this recovery item (its job is ${scope.outboxId ?? "none"})` };
     return (await t.run(src, a.data as Record<string, unknown>)) ?? null;
   } catch (e) {
     return { error: (e as Error).message };

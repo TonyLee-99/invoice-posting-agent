@@ -43,6 +43,35 @@ describe("upload survives extraction failure", () => {
   });
 });
 
+describe("intake duplicate race", () => {
+  it("two re-scans of one invoice finishing extraction together: one proceeds, the other is rejected as its duplicate (no extraction_failed)", async () => {
+    h = await createHarness();
+    for (let round = 0; round < 5; round++) {
+      await h.reset({});
+      const a = await h.svc.receive({ bytes: Buffer.from(`scan A ${round}`), mime: "application/pdf", name: "a.pdf" });
+      const b = await h.svc.receive({ bytes: Buffer.from(`scan B ${round}`), mime: "application/pdf", name: "b.pdf" });
+      const fields = simInvoice(round + 1, 100_00);
+      const done = await Promise.all([a.id, b.id].map((id) => h.svc.completeExtraction(id, { fields, confidence: CONFIDENT })));
+      expect(done.map((d) => d.status).filter((s) => s === "REJECTED")).toHaveLength(1);
+      const audit = (await h.db.query("select action from audit_log where invoice_id = any($1)", [[a.id, b.id]])).rows.map((r) => r.action);
+      expect(audit).toContain("reject_duplicate");
+      expect(audit).not.toContain("extraction_failed");
+    }
+  });
+
+  it("the same file uploaded twice at once: exactly one copy survives and the other names it", async () => {
+    h = await createHarness();
+    const bytes = Buffer.from("identical bytes");
+    const a = await h.svc.receive({ bytes, mime: "application/pdf", name: "a.pdf" });
+    const b = await h.svc.receive({ bytes, mime: "application/pdf", name: "a.pdf" });
+    const done = await Promise.all([a.id, b.id].map((id) => h.svc.completeExtraction(id, { fields: simInvoice(9, 100_00), confidence: CONFIDENT })));
+    const rejected = done.filter((d) => d.status === "REJECTED");
+    expect(rejected).toHaveLength(1);
+    const survivor = done.find((d) => d.status !== "REJECTED")!;
+    expect(((await h.svc.get(rejected[0]!.id)).match as { duplicateOf?: number } | null)?.duplicateOf).toBe(survivor.id);
+  });
+});
+
 describe("upload storage", () => {
   it("two concurrent uploads named invoice.pdf keep their own bytes and hashes", async () => {
     h = await createHarness();

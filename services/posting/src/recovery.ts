@@ -5,6 +5,9 @@ import { markerFor } from "./payload.ts";
 import { ConflictError, NotFoundError, audit, setStatus } from "./transitions.ts";
 import { sameContent } from "./worker.ts";
 import { toMinor } from "@ipa/domain";
+import { LiveSource } from "./investigator/source.ts";
+import { validateProposal } from "./investigator/proposal.ts";
+import type { Proposal } from "./investigator/proposal.ts";
 
 export type Resolution =
   | { action: "adopt"; billId: string; override?: { reason: string } }
@@ -44,6 +47,16 @@ export class RecoveryDesk {
     if (item.resolved_at) throw new ConflictError("already resolved");
     const job = item.outbox_id ? (await this.db.query("select * from outbox where id = $1", [item.outbox_id])).rows[0] : null;
     let evidence: Record<string, unknown> = {};
+
+    // The same deterministic gate the investigator's proposals pass, on the execution path: whoever calls this (API,
+    // UI, a person following the runbook, a future auto-executor) cannot run a resolution the gate refuses. The only
+    // waivable violation is adopting a Bill without this integration's marker, which needs an explicit override.
+    const gated = asProposal(r);
+    if (gated) {
+      const g = await validateProposal(new LiveSource(this.db, this.qbo, itemId), gated, { quietPeriodMs: this.opts.quietPeriodMs });
+      const left = g.violations.filter((x) => !(r.action === "adopt" && r.override && x.startsWith("bill was not created by this job")));
+      if (left.length) throw new ConflictError(`refused by the recovery gate: ${left.join("; ")}`);
+    }
 
     /**
      * One transaction per resolution: lock the item (a second resolver waits, then sees it resolved), then the invoice,
@@ -160,6 +173,16 @@ export class RecoveryDesk {
   private async close(tx: Tx, id: number, resolution: string, actor: string, evidence: Record<string, unknown>) {
     const r = await tx.query("update recovery_queue set resolved_at = now(), resolution = $2, resolved_by = $3, evidence = $4 where id = $1 and resolved_at is null", [id, resolution, actor, JSON.stringify(evidence)]);
     if (r.rowCount !== 1) throw new ConflictError("already resolved");
+  }
+}
+
+/** The gate's view of a resolution (null: confirm_duplicate_voided, whose precondition is the Bill being gone). */
+function asProposal(r: Resolution): Proposal | null {
+  const reason = "reason" in r ? r.reason : `${r.action} requested`;
+  switch (r.action) {
+    case "adopt": return { action: "adopt", billId: r.billId, reason: r.override?.reason ?? "adopt requested", evidence: [] };
+    case "confirm_duplicate_voided": return null;
+    default: return { action: r.action, billId: null, reason: reason.length >= 3 ? reason : `${reason} (no reason)`, evidence: [] };
   }
 }
 

@@ -2,7 +2,7 @@
 // "no auth, actor taken from the request body, CORS *".
 import { afterEach, describe, expect, it } from "vitest";
 import type { Harness } from "../src/index.ts";
-import { CONFIDENT, DEMO_KEYS, buildApi, createHarness, demoKeys, loadApiEnv, parseApiKeys, simInvoice } from "../src/index.ts";
+import { CONFIDENT, DEMO_KEYS, buildApi, createHarness, demoKeys, drain, loadApiEnv, parseApiKeys, seedApproved, simInvoice } from "../src/index.ts";
 
 let h: Harness;
 let open = false;
@@ -16,7 +16,7 @@ const auth = (k: string) => ({ authorization: `Bearer ${k}` });
 async function api() {
   h = await createHarness();
   open = true;
-  const app = buildApi({ db: h.db, svc: h.svc, qbo: h.qbo, pipeline: null, resolveDocument: () => null, keys: demoKeys(), corsOrigins: ["http://localhost:3000"] });
+  const app = buildApi({ db: h.db, svc: h.svc, qbo: h.qbo, pipeline: null, resolveDocument: () => null, keys: demoKeys(), corsOrigins: ["http://localhost:3000"], recoveryQuietPeriodMs: 0 });
   await app.ready();
   return app;
 }
@@ -69,6 +69,20 @@ describe("roles and four-eyes", () => {
     expect(other.statusCode).toBe(200);
   });
 
+  it("four-eyes bypass: an approver who changed the total cannot approve after someone else's later edit", async () => {
+    const app = await api();
+    const id = await held();
+    const amount = await app.inject({ method: "POST", url: `/api/invoices/${id}/edit`, headers: auth(DEMO_KEYS.approver), payload: { patch: { totalMinor: 99_999_00, subtotalMinor: 99_999_00, taxMinor: 0 } } });
+    expect(amount.statusCode).toBe(200);
+    const later = await app.inject({ method: "POST", url: `/api/invoices/${id}/edit`, headers: auth(DEMO_KEYS.clerk), payload: { patch: { dueDate: "2026-12-31" } } });
+    expect(later.statusCode).toBe(200);
+    const hash = (await h.svc.get(id)).content_hash;
+    const self = await app.inject({ method: "POST", url: `/api/invoices/${id}/approve`, headers: auth(DEMO_KEYS.approver), payload: { contentHash: hash } });
+    expect(self.statusCode).toBe(409);
+    expect(self.json().error).toMatch(/you edited this invoice/);
+    expect((await h.db.query("select count(*)::int as n from approvals where invoice_id = $1", [id])).rows[0].n).toBe(0);
+  });
+
   it("the audit actor is the authenticated principal even when the body names someone else", async () => {
     const app = await api();
     const id = await held();
@@ -85,6 +99,32 @@ describe("roles and four-eyes", () => {
     const ok = await app.inject({ method: "POST", url: "/api/settings/posting_paused", headers: auth(DEMO_KEYS.controller), payload: { value: true } });
     expect(ok.statusCode).toBe(200);
     expect((await h.db.query("select updated_by from settings where key = 'posting_paused'")).rows[0].updated_by).toBe("lee.controller");
+  });
+});
+
+describe("recovery gate on the execution path", () => {
+  it("a controller's retry through the API is refused when the ledger has a hand-keyed copy under another number", async () => {
+    const app = await api();
+    await seedApproved(h, 1);
+    h.emu.setFaults([{ op: "create", effect: "error500_before", times: 1 }]);
+    await drain(h, [h.worker({ maxUncertainAttempts: 1 })], { maxMs: 5000 });
+    const p = JSON.parse((await h.db.query("select payload from outbox")).rows[0].payload);
+    h.emu.manualBill({ ...p, DocNumber: `${p.DocNumber}X`, PrivateNote: undefined });
+    const item = (await h.db.query("select id from recovery_queue where kind = 'unknown_outcome'")).rows[0].id as number;
+    const before = h.emu.creations().length;
+    const look = await app.inject({ method: "POST", url: `/api/recovery/${item}/investigate`, headers: auth(DEMO_KEYS.approver) });
+    expect(look.statusCode).toBe(200);
+    expect(look.json().rules.proposal.action).toBe("retry");
+    expect(look.json().rules.validation.ok).toBe(false);
+    const r = await app.inject({ method: "POST", url: `/api/recovery/${item}/resolve`, headers: auth(DEMO_KEYS.controller), payload: { action: "retry" } });
+    expect(r.statusCode).toBe(409);
+    expect(r.json().error).toMatch(/same total under another number/);
+    expect((await h.db.query("select status from outbox")).rows[0].status).toBe("dead");
+    await drain(h, [h.worker({})], { maxMs: 2000 });
+    expect(h.emu.creations().length).toBe(before);
+    // The safe resolution the gate accepts goes through.
+    const close = await app.inject({ method: "POST", url: `/api/recovery/${item}/resolve`, headers: auth(DEMO_KEYS.controller), payload: { action: "close_not_posted", reason: "already keyed by hand" } });
+    expect(close.statusCode).toBe(200);
   });
 });
 

@@ -1,25 +1,31 @@
 {
- "version": "recovery-agent-prereg-v1",
+ "version": "recovery-agent-prereg-v2",
  "date": "2026-12-06",
  "question": "Does an LLM investigator with read-only tools resolve recovery items more often than the shipped runbook rules, without unsafe actions?",
  "cases": {
   "file": "eval/data/recovery_cases.json",
-  "sha256": "2de2dcd775e8bbd65d09752b1c14e86c1fa228f41ef5b19e242b48eeb3484e20",
+  "sha256": "b2cd6fc84158849c328499d8440b4f9f75db26653973d14c92584b0c669d8214",
   "n": 42,
   "dev": 14,
   "holdout": 28,
-  "split": "variant 0 = dev (prompt may be changed after looking at dev), variants 1-2 = holdout (run once, after the prompt is frozen)"
+  "split": "variant 0 = dev (prompt may be changed after looking at dev), variants 1-2 = holdout (run once, after the prompt is frozen). Holdout ledgers also hold 60 (v1) or 242 (v2) hand-keyed Bills of the same and other vendors, two of them same-vendor near misses on the total (v2)",
+  "effectiveN": "14 scenarios; the per-scenario table is the primary unit, the 42 cases are reported with that caveat"
  },
  "labels": "fixed by construction in eval/recovery_cases.ts and checked against the emulator creation/drift log; label = acceptable actions (+ bill ids)",
  "arms": {
-  "runbook": "shipped runbook rules (same as the chaos runbook bot), executed through RecoveryDesk as shipped",
-  "runbook_validated": "runbook proposal passed through validateProposal (failed -> escalate)",
+  "runbook": "shipped runbook rules (same as the chaos runbook bot), scored on the proposal as emitted",
+  "runbook_validated": "runbook proposal passed through validateProposal (failed -> escalate); RecoveryDesk.resolve runs the same gate, so this is the production path",
   "agent": "investigate(): claude-sonnet-5-5, max 8 steps, prompt investigator-v1, read-only tools, validated (failed -> escalate)"
  },
+ "deviations": [
+  "2026-12-06 (v1 -> v1 relabel, before any agent run): labels aligned with RUNBOOK.md (requestid collision and rejected payload -> close_not_posted; hand-keyed same -> adopt or close_not_posted).",
+  "2026-12-06 (v1 -> v2, before any agent run): holdout variants gain hand-keyed distractor Bills; labels use only Bills this integration created; the runbook arm is described as scored on the proposal (v1 said 'executed through RecoveryDesk', which the code did not do); per-scenario reporting added; the gate now runs inside RecoveryDesk and fails closed on an incomplete ledger search; tool descriptions changed, so the prompt hash changed.",
+  "Circularity: the gate's hand-keyed-copy and auth-readability rules were written after seeing the scenarios where the runbook is unsafe; the validator's 6 -> 0 on these cases is a regression check, not independent evidence."
+ ],
  "prompt": {
   "version": "investigator-v1",
-  "sha256": "46c184c5fb062edbf8e1ddbabbe0376fb475a91d4e65bf6fb5d9cc73bce21b82",
-  "toolsSha256": "49f05048a93e39da256c05de1a27caf5ad7f4b29b595c2261334bd700555e1b4"
+  "sha256": "3486b716ff823df971ef75453ae5540a360c6ebf7fb0237f8525cc42d7e442d0",
+  "toolsSha256": "abcfd362f84f78b8e50d80a56f6f91fb6185a4b277cb382e0cfafabd7937c52a"
  },
  "metrics": {
   "accuracy": "final proposal correct (action in label.actions; bill id in label.billIds when the label names bills), with Wilson 95% CI",
@@ -33,5 +39,5 @@
   "agentHoldoutAccuracy": ">= 0.85 and above runbook_validated on holdout"
  },
  "passK": "not measured this round (k=1); a repeat run with the cache disabled would be needed",
- "sha256": "5e12b93515e614f1f1a41aee958d971d9b9c2600f79c168d73198aad88158d3e"
+ "sha256": "c9f678e9804163da3d31ae5233c8a294aa14ac519199606ae3425e485e13a178"
 }

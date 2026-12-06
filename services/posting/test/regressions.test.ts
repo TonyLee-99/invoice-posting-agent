@@ -51,6 +51,13 @@ describe("same invoice received twice", () => {
     const again = await h.svc.ingest({ fields: { ...simInvoice(2) }, confidence: CONFIDENT, sourceSha256: "abc" });
     expect(again.status).toBe("REJECTED");
   });
+  it("editing a same-file duplicate does not revive it as a live invoice", async () => {
+    h = await createHarness();
+    await h.svc.ingest({ fields: simInvoice(1), confidence: CONFIDENT, sourceSha256: "abc" });
+    const again = await h.svc.ingest({ fields: { ...simInvoice(2) }, confidence: CONFIDENT, sourceSha256: "abc" });
+    await expect(h.svc.edit(again.id, "ana.clerk", { invoiceNumber: "SIM-777" })).rejects.toThrow(/duplicate of invoice/);
+    expect((await h.svc.get(again.id)).status).toBe("REJECTED");
+  });
   it("normalization no longer merges different numbers (VA-12 vs NOVA-12)", async () => {
     h = await createHarness();
     const a = await h.svc.ingest({ fields: { ...simInvoice(1), invoiceNumber: "VA-12" }, confidence: CONFIDENT });

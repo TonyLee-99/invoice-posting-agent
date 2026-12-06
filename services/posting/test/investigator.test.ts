@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { LLMClient, LLMRequest, LLMResponse } from "@ipa/llm";
 import type { Harness } from "../src/index.ts";
-import { LiveSource, RecoveryDesk, SnapshotSource, captureSnapshot, createHarness, drain, investigate, runTool, runbookProposal, seedApproved, toResolution, validateProposal } from "../src/index.ts";
+import { LiveSource, RecoveryDesk, SnapshotSource, captureSnapshot, connectReadOnly, createHarness, drain, investigate, runTool, runbookProposal, seedApproved, toResolution, validateProposal } from "../src/index.ts";
 
 let h: Harness;
 afterEach(async () => {
@@ -38,6 +38,32 @@ describe("validation gate", () => {
     expect(v.ok).toBe(false);
     expect(v.violations.join(" ")).toContain(`${manual.Id}:`);
     expect((await validateProposal(src, { action: "close_not_posted", reason: "already keyed by hand", billId: null, evidence: [] })).ok).toBe(true);
+  });
+});
+
+describe("gate fails closed", () => {
+  it("an incomplete ledger search blocks a retry: a hand-keyed copy past the scan bound is not proof of absence", async () => {
+    const { item, manual } = await handKeyedTypo();
+    // 250 other Bills keyed after the copy we must find... and before it in Id order too.
+    for (let i = 0; i < 250; i++) h.emu.manualBill({ VendorRef: { value: "999" }, DocNumber: `OTHER-${i}`, Line: [{ Amount: 10 + i, DetailType: "AccountBasedExpenseLineDetail", AccountBasedExpenseLineDetail: { AccountRef: { value: "7" } } }] } as never);
+    const bounded = new LiveSource(h.db, h.qbo, item, { maxLedgerPages: 1 });
+    const v = await validateProposal(bounded, { action: "retry", reason: "no bill with this DocNumber", billId: null, evidence: [] }, { quietPeriodMs: 0 });
+    expect(v.ok).toBe(false);
+    expect(v.violations.join(" ")).toMatch(/stopped after 100 bills/);
+    const full = await new LiveSource(h.db, h.qbo, item).ledgerSearch(String(manual.VendorRef.value), manual.TotalAmt);
+    expect(full.complete).toBe(true);
+    expect(full.bills.map((b) => b.id)).toEqual([manual.Id]);
+  });
+});
+
+describe("recovery gate inside RecoveryDesk", () => {
+  it("RecoveryDesk refuses a retry when a hand-keyed copy exists under another number, and no Bill is created", async () => {
+    const { item } = await handKeyedTypo();
+    const before = h.emu.creations().length;
+    await expect(new RecoveryDesk(h.db, h.qbo, { quietPeriodMs: 0 }).resolve(item, { action: "retry" }, "lee")).rejects.toThrow(/same total under another number/);
+    await drain(h, [h.worker({})], { maxMs: 2000 });
+    expect(h.emu.creations().length).toBe(before);
+    expect((await h.db.query("select resolved_at from recovery_queue where id = $1", [item])).rows[0].resolved_at).toBeNull();
   });
 });
 
@@ -112,5 +138,30 @@ describe("MCP server", () => {
     const v = await client.callTool({ name: "validate_proposal", arguments: { item_id: item, proposal: { action: "retry", reason: "nothing there" } } });
     expect(JSON.parse((v.content as { text: string }[])[0]!.text).ok).toBe(false);
     await client.close();
+  });
+
+  it("MCP reads outside the named recovery item are refused, and the read-only pool cannot write", async () => {
+    const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+    const { InMemoryTransport } = await import("@modelcontextprotocol/sdk/inMemory.js");
+    const { buildMcpServer } = await import("../src/index.ts");
+    const { item, job } = await handKeyedTypo();
+    const other = (await h.svc.ingest({ fields: (await import("../src/index.ts")).simInvoice(7, 5_000_000_00), confidence: (await import("../src/index.ts")).CONFIDENT })).id;
+    const ro = connectReadOnly(h.url);
+    try {
+      const server = buildMcpServer(ro, (id) => new LiveSource(ro, h.qbo, id));
+      const [a, b] = InMemoryTransport.createLinkedPair();
+      const client = new Client({ name: "test", version: "0" });
+      await Promise.all([server.connect(a), client.connect(b)]);
+      const call = async (name: string, args: Record<string, unknown>) => JSON.parse(((await client.callTool({ name, arguments: { item_id: item, ...args } })).content as { text: string }[])[0]!.text);
+      expect((await call("get_audit", { invoice_id: other })).error).toMatch(/outside this recovery item/);
+      expect((await call("get_invoice", { invoice_id: other })).error).toMatch(/outside this recovery item/);
+      expect((await call("get_job", { outbox_id: Number(job.id) + 1 })).error).toMatch(/outside this recovery item/);
+      expect((await call("get_job", { outbox_id: Number(job.id) })).id).toBe(Number(job.id));
+      await expect(ro.query("insert into audit_log (invoice_id, actor, action) values (null, 'mcp', 'x')")).rejects.toThrow(/permission denied/);
+      await expect(ro.query("update invoices set status = status")).rejects.toThrow(/permission denied/);
+      await client.close();
+    } finally {
+      await ro.end();
+    }
   });
 });
