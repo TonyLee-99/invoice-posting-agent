@@ -168,7 +168,7 @@ describe("MCP server", () => {
   });
 });
 
-describe("recovery proposals and executable recovery actions disagree (review 2026-12, r3 #4)", () => {
+describe("recovery proposals and executable recovery actions disagree", () => {
   const actions = Object.keys(APPLIES_TO) as ProposalAction[];
   const stub = (kind: RecoveryKind): InvestigationSource => ({
     item: async () => ({ id: 1, kind, invoiceId: null, outboxId: null, billId: null, detail: {}, openedAt: new Date(0).toISOString() }) as never,

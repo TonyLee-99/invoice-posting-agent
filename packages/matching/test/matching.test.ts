@@ -248,7 +248,7 @@ describe("auto-approval cap in the policy currency", () => {
   });
 });
 
-describe("FX conversion confuses source and destination minor units (review 2026-12, r3)", () => {
+describe("FX conversion confuses source and destination minor units", () => {
   // Lines and PO in USD (2 decimals); payable in JPY (0 decimals) or BHD (3 decimals).
   const usdPo = po({ currency: "USD", taxRate: null, kind: "services", lines: [{ lineNo: 1, description: "Calibration service", quantity: 1, unitPrice: 100 }] });
   const line = { description: "Calibration service", quantity: 1, unitPrice: 100, amountMinor: 10_000 }; // 100.00 USD

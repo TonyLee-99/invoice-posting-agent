@@ -71,7 +71,7 @@ describe("content hash", () => {
   });
 });
 
-describe("convertMinor uses both currencies' exponents (review 2026-12, r3)", () => {
+describe("convertMinor uses both currencies' exponents", () => {
   it("USD cents to JPY, BHD fils and back", () => {
     expect(convertMinor(10_000, "USD", "JPY", 150)).toBe(15_000);
     expect(convertMinor(10_000, "USD", "BHD", 0.376)).toBe(37_600);

@@ -69,7 +69,7 @@ describe("regex baseline", () => {
   });
 });
 
-describe("FX conversion confuses source and destination minor units (review 2026-12, r3): stated-rate detection", () => {
+describe("FX conversion confuses source and destination minor units: stated-rate detection", () => {
   it("USD lines on a JPY invoice are re-expressed in cents once the printed rate shows they are USD", () => {
     // toFields read the lines with JPY's exponent (0): 100.00 USD became 100 "minor units".
     const f = { vendorName: "V", vendorTaxId: null, invoiceNumber: "1", poNumber: null, invoiceDate: "2026-01-01", dueDate: null, currency: "JPY", documentType: "invoice" as const, subtotalMinor: 15_000, taxMinor: 0, freightMinor: null, totalMinor: 15_000, lines: [{ description: "Calibration", quantity: 1, unitPrice: 100, amountMinor: 100 }] };

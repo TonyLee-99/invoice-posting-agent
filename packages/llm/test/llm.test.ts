@@ -77,7 +77,7 @@ describe("RetryingClient (bounded retries, full jitter, deadline)", () => {
     await expect(new RetryingClient(down, { attempts: 10, deadlineMs: 0, sleep: async () => {} }).complete(req)).rejects.toThrow(/down/);
     expect(m).toBe(1);
   });
-  it("deadline only checked before sleeping (review 2026-12): a try still running at the deadline is cut off", async () => {
+  it("deadline only checked before sleeping: a try still running at the deadline is cut off", async () => {
     let n = 0;
     const hung: LLMClient = { name: "h", complete: () => (n++, new Promise<LLMResponse>(() => {})) };
     const t0 = Date.now();

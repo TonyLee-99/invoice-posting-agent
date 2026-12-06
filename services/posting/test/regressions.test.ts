@@ -229,7 +229,7 @@ describe("least-privilege application role", () => {
   });
 });
 
-describe("reconciliation during an in-flight post (review 2026-12, r3)", () => {
+describe("reconciliation during an in-flight post", () => {
   it("a reconcile run between the remote write and the local commit opens no orphan item", async () => {
     h = await createHarness();
     await seedApproved(h, 1);
@@ -270,7 +270,7 @@ describe("reconciliation during an in-flight post (review 2026-12, r3)", () => {
   });
 });
 
-describe("approval of an invoice missing a required field (review 2026-12, r3)", () => {
+describe("approval of an invoice missing a required field", () => {
   it("approving a held invoice with no invoice number is a 409 naming the field, not a 500", async () => {
     h = await createHarness();
     const r = await h.svc.ingest({ fields: { ...simInvoice(1), invoiceNumber: null }, confidence: CONFIDENT });

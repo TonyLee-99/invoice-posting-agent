@@ -36,7 +36,7 @@ describe("OpenTelemetry GenAI spans", () => {
 });
 
 describe("tracing across processes", () => {
-  it("worker process untraced (review 2026-12): bin/worker.ts writes a post_bill span linked to the approval's trace", async () => {
+  it("worker process untraced: bin/worker.ts writes a post_bill span linked to the approval's trace", async () => {
     h = await createHarness({ requestTimeoutMs: 300 });
     const dir = mkdtempSync(path.join(os.tmpdir(), "ipa-trace-"));
     const apiFile = path.join(dir, "api.jsonl"), workerFile = path.join(dir, "worker.jsonl");
