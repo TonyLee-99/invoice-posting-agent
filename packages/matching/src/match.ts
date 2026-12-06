@@ -1,5 +1,5 @@
 import type { GoodsReceipt, InvoiceFields, PurchaseOrder, Vendor } from "@ipa/domain";
-import { normalizeVendorName, tokenSimilarity, toMinor, vendorNamesMatch } from "@ipa/domain";
+import { convertMinor, fromMinor, normalizeVendorName, tokenSimilarity, toMinor, vendorNamesMatch } from "@ipa/domain";
 
 export type Severity = "block" | "review" | "info";
 
@@ -212,7 +212,7 @@ function linesIn(fields: InvoiceFields, target: string): InvoiceFields | null {
   else if (lineCcy === fields.currency && target === fields.fxBase) factor = 1 / rate;
   if (factor === null) return null;
   const f = factor;
-  return { ...fields, lineCurrency: target, lines: fields.lines.map((l) => ({ ...l, unitPrice: l.unitPrice === null ? null : l.unitPrice * f, amountMinor: Math.round(l.amountMinor * f) })) };
+  return { ...fields, lineCurrency: target, lines: fields.lines.map((l) => ({ ...l, unitPrice: l.unitPrice === null ? null : l.unitPrice * f, amountMinor: convertMinor(l.amountMinor, lineCcy, target, f) })) };
 }
 
 export function threeWayMatch(input: MatchInput, policy: MatchPolicy = DEFAULT_MATCH_POLICY): MatchResult {
@@ -236,6 +236,8 @@ export function threeWayMatch(input: MatchInput, policy: MatchPolicy = DEFAULT_M
   }
   // From here on, arithmetic is checked in the payable currency.
   const fields = (original.currency ? linesIn(original, original.currency) : original) ?? { ...original, lines: [] };
+  // Amounts in findings are major units of the payable currency (JPY has 0 decimals, BHD 3), never mj(minor).
+  const mj = (minor: number) => fromMinor(minor, fields.currency ?? "USD");
 
   if (fields.documentType !== "invoice") {
     d.push({ code: "unsupported_document", severity: "block", message: `Document type "${fields.documentType}" is not posted as a Bill (vendor credits and statements are handled manually).`, facts: { documentType: fields.documentType } });
@@ -257,13 +259,13 @@ export function threeWayMatch(input: MatchInput, policy: MatchPolicy = DEFAULT_M
     // Lines may be printed tax-inclusive (common with VAT in ZA/NA): then they add up to subtotal + tax.
     const taxInclusive = fields.taxMinor !== null && fields.taxMinor !== 0 && Math.abs(lineSum - (fields.subtotalMinor + fields.taxMinor)) <= tolerance;
     if (Math.abs(lineSum - fields.subtotalMinor) > tolerance && !taxInclusive) {
-      d.push({ code: "arithmetic_mismatch", severity: "review", message: `Line amounts add up to ${lineSum / 100} but the subtotal says ${fields.subtotalMinor / 100}.`, facts: { lineSum: lineSum / 100, subtotal: fields.subtotalMinor / 100, difference: (fields.subtotalMinor - lineSum) / 100 } });
+      d.push({ code: "arithmetic_mismatch", severity: "review", message: `Line amounts add up to ${mj(lineSum)} but the subtotal says ${mj(fields.subtotalMinor)}.`, facts: { lineSum: mj(lineSum), subtotal: mj(fields.subtotalMinor), difference: mj(fields.subtotalMinor - lineSum) } });
     }
   }
   if (fields.totalMinor !== null && fields.subtotalMinor !== null) {
     const expectTotal = fields.subtotalMinor + (fields.taxMinor ?? 0) + (fields.freightMinor ?? 0);
     if (Math.abs(expectTotal - fields.totalMinor) > policy.arithmeticToleranceMinor) {
-      d.push({ code: "arithmetic_mismatch", severity: "review", message: `Subtotal + tax + freight is ${expectTotal / 100} but the total says ${fields.totalMinor / 100}.`, facts: { computedTotal: expectTotal / 100, total: fields.totalMinor / 100, difference: (fields.totalMinor - expectTotal) / 100 } });
+      d.push({ code: "arithmetic_mismatch", severity: "review", message: `Subtotal + tax + freight is ${mj(expectTotal)} but the total says ${mj(fields.totalMinor)}.`, facts: { computedTotal: mj(expectTotal), total: mj(fields.totalMinor), difference: mj(fields.totalMinor - expectTotal) } });
     }
   }
 
@@ -318,12 +320,12 @@ export function threeWayMatch(input: MatchInput, policy: MatchPolicy = DEFAULT_M
   const billedNow = poFields.lines.length ? sum(poFields.lines.map((l) => l.amountMinor)) : inPo ? (fields.subtotalMinor ?? fields.totalMinor) : null;
   // With lines and nothing billed before, the per-line price checks below already bound the amount.
   if (billedNow !== null && (!poFields.lines.length || billedByOthersMinor > 0) && billedNow > poValueMinor - billedByOthersMinor + headerTol) {
-    d.push({ code: "amount_over_po", severity: "review", message: `This invoice bills ${billedNow / 100} against PO ${po.poNumber}, which has ${(poValueMinor - billedByOthersMinor) / 100} of its ${poValueMinor / 100} not yet billed.`, facts: { billed: billedNow / 100, poValue: poValueMinor / 100, billedByOthers: billedByOthersMinor / 100, remaining: (poValueMinor - billedByOthersMinor) / 100, overBy: (billedNow - (poValueMinor - billedByOthersMinor)) / 100 } });
+    d.push({ code: "amount_over_po", severity: "review", message: `This invoice bills ${mj(billedNow)} against PO ${po.poNumber}, which has ${mj(poValueMinor - billedByOthersMinor)} of its ${mj(poValueMinor)} not yet billed.`, facts: { billed: mj(billedNow), poValue: mj(poValueMinor), billedByOthers: mj(billedByOthersMinor), remaining: mj(poValueMinor - billedByOthersMinor), overBy: mj(billedNow - (poValueMinor - billedByOthersMinor)) } });
   }
   for (const lm of lines) {
     const line = poFields.lines[lm.invoiceLine]!;
     if (lm.poLineNo === null) {
-      d.push({ code: "line_unmatched", severity: "review", message: `Invoice line "${line.description}" has no matching PO line.`, facts: { description: line.description, amount: line.amountMinor / 100 }, lineIndex: lm.invoiceLine });
+      d.push({ code: "line_unmatched", severity: "review", message: `Invoice line "${line.description}" has no matching PO line.`, facts: { description: line.description, amount: mj(line.amountMinor) }, lineIndex: lm.invoiceLine });
       continue;
     }
     const pl = po.lines.find((p) => p.lineNo === lm.poLineNo)!;
@@ -332,8 +334,8 @@ export function threeWayMatch(input: MatchInput, policy: MatchPolicy = DEFAULT_M
     if (line.amountMinor - expected > tol) {
       d.push({
         code: "price_over_tolerance", severity: "review",
-        message: `Line "${line.description}" is billed at ${line.amountMinor / 100}; the PO price gives ${expected / 100} (tolerance ${tol / 100}).`,
-        facts: { billed: line.amountMinor / 100, expected: expected / 100, overBy: (line.amountMinor - expected) / 100, tolerance: tol / 100, poUnitPrice: pl.unitPrice, quantity: lm.quantity },
+        message: `Line "${line.description}" is billed at ${mj(line.amountMinor)}; the PO price gives ${mj(expected)} (tolerance ${mj(tol)}).`,
+        facts: { billed: mj(line.amountMinor), expected: mj(expected), overBy: mj(line.amountMinor - expected), tolerance: mj(tol), poUnitPrice: pl.unitPrice, quantity: lm.quantity },
         lineIndex: lm.invoiceLine,
       });
     }
@@ -342,7 +344,7 @@ export function threeWayMatch(input: MatchInput, policy: MatchPolicy = DEFAULT_M
     const otherAmt = reservedAmt[`${po.poNumber}:${pl.lineNo}`] ?? 0;
     if (po.kind === "services" && otherAmt > 0 && line.amountMinor > expected - otherAmt + tol) {
       // Services lines commit an amount: what others already billed is no longer available.
-      d.push({ code: "amount_over_po", severity: "review", message: `Line "${line.description}" bills ${line.amountMinor / 100}; PO line ${pl.lineNo} has ${(expected - otherAmt) / 100} of ${expected / 100} left after other approved invoices.`, facts: { billed: line.amountMinor / 100, poLineAmount: expected / 100, billedByOthers: otherAmt / 100, remaining: (expected - otherAmt) / 100, overBy: (line.amountMinor - (expected - otherAmt)) / 100, poLine: pl.lineNo }, lineIndex: lm.invoiceLine });
+      d.push({ code: "amount_over_po", severity: "review", message: `Line "${line.description}" bills ${mj(line.amountMinor)}; PO line ${pl.lineNo} has ${mj(expected - otherAmt)} of ${mj(expected)} left after other approved invoices.`, facts: { billed: mj(line.amountMinor), poLineAmount: mj(expected), billedByOthers: mj(otherAmt), remaining: mj(expected - otherAmt), overBy: mj(line.amountMinor - (expected - otherAmt)), poLine: pl.lineNo }, lineIndex: lm.invoiceLine });
     }
     const receiptIssue = () => d.some((x) => x.lineIndex === lm.invoiceLine && (x.code === "qty_over_received" || x.code === "receipt_missing"));
     const overOrdered = () => po.kind === "goods" && qty + other > pl.quantity + 1e-9 && !receiptIssue();
@@ -363,11 +365,11 @@ export function threeWayMatch(input: MatchInput, policy: MatchPolicy = DEFAULT_M
     const expectedTax = Math.round(fields.subtotalMinor * po.taxRate);
     const tol = Math.max(Math.round(Math.abs(expectedTax) * policy.taxTolerancePct), policy.taxToleranceAbsMinor);
     if (Math.abs(fields.taxMinor - expectedTax) > tol) {
-      d.push({ code: "tax_mismatch", severity: "review", message: `Tax is ${fields.taxMinor / 100}; the PO tax rate ${(po.taxRate * 100).toFixed(2)}% gives ${expectedTax / 100}.`, facts: { tax: fields.taxMinor / 100, expectedTax: expectedTax / 100, difference: (fields.taxMinor - expectedTax) / 100, taxRatePct: Number((po.taxRate * 100).toFixed(2)) } });
+      d.push({ code: "tax_mismatch", severity: "review", message: `Tax is ${mj(fields.taxMinor)}; the PO tax rate ${(po.taxRate * 100).toFixed(2)}% gives ${mj(expectedTax)}.`, facts: { tax: mj(fields.taxMinor), expectedTax: mj(expectedTax), difference: mj(fields.taxMinor - expectedTax), taxRatePct: Number((po.taxRate * 100).toFixed(2)) } });
     }
   }
   if ((fields.freightMinor ?? 0) > po.freightAllowanceMinor + policy.freightToleranceMinor) {
-    d.push({ code: "freight_over_allowance", severity: "review", message: `Freight ${fields.freightMinor! / 100} exceeds the PO allowance ${po.freightAllowanceMinor / 100}.`, facts: { freight: fields.freightMinor! / 100, allowance: po.freightAllowanceMinor / 100, overBy: (fields.freightMinor! - po.freightAllowanceMinor) / 100 } });
+    d.push({ code: "freight_over_allowance", severity: "review", message: `Freight ${mj(fields.freightMinor!)} exceeds the PO allowance ${mj(po.freightAllowanceMinor)}.`, facts: { freight: mj(fields.freightMinor!), allowance: mj(po.freightAllowanceMinor), overBy: mj(fields.freightMinor! - po.freightAllowanceMinor) } });
   }
   return { vendorId: vendor?.vendorId ?? null, poNumber: po.poNumber, matchType: po.kind === "goods" ? "3-way" : "2-way", discrepancies: d, lineMatches: lines, policyVersion: policy.version };
 }

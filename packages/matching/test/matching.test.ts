@@ -247,3 +247,26 @@ describe("auto-approval cap in the policy currency", () => {
     expect(route({ match: m(), totalMinor: 357000, currency: "EUR", fxRates: {}, confidence: conf }, policy).decision).toBe("NEEDS_REVIEW");
   });
 });
+
+describe("FX conversion confuses source and destination minor units (review 2026-12, r3)", () => {
+  // Lines and PO in USD (2 decimals); payable in JPY (0 decimals) or BHD (3 decimals).
+  const usdPo = po({ currency: "USD", taxRate: null, kind: "services", lines: [{ lineNo: 1, description: "Calibration service", quantity: 1, unitPrice: 100 }] });
+  const line = { description: "Calibration service", quantity: 1, unitPrice: 100, amountMinor: 10_000 }; // 100.00 USD
+  const cases = [
+    { ccy: "JPY", rate: 150, subtotal: 15_000 }, // 15,000 yen, not 1,500,000
+    { ccy: "BHD", rate: 0.376, subtotal: 37_600 }, // 37.600 BHD in fils
+  ];
+  for (const c of cases) {
+    it(`USD lines payable in ${c.ccy}: matched after conversion with no arithmetic or price finding`, () => {
+      const f = fields({ currency: c.ccy, lineCurrency: "USD", fxBase: "USD", exchangeRate: c.rate, subtotalMinor: c.subtotal, taxMinor: 0, totalMinor: c.subtotal, lines: [line] });
+      const m = threeWayMatch({ fields: f, vendors: [{ ...vendor, currency: c.ccy }], purchaseOrders: [usdPo], receipts: [], fxRates: { [`USD/${c.ccy}`]: c.rate } });
+      expect(m.discrepancies).toEqual([]);
+    });
+  }
+  it("finding amounts are major units of the payable currency (JPY has no decimals)", () => {
+    const f = fields({ currency: "JPY", subtotalMinor: 15_000, taxMinor: 0, totalMinor: 16_000, lines: [{ ...line, amountMinor: 15_000 }] });
+    const m = threeWayMatch({ fields: f, vendors: [{ ...vendor, currency: "JPY" }], purchaseOrders: [], receipts: [] });
+    const a = m.discrepancies.find((d) => d.code === "arithmetic_mismatch")!;
+    expect(a.facts).toMatchObject({ computedTotal: 15_000, total: 16_000, difference: 1_000 });
+  });
+});

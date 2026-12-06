@@ -32,6 +32,19 @@ export function fromMinor(minor: number, currency = "USD"): number {
   return minor / factor;
 }
 
+/**
+ * Convert minor units of `from` into minor units of `to` at `rate` (1 from = rate to). Both exponents matter:
+ * 10,000 USD cents at 150 JPY/USD is 15,000 yen, not 1,500,000.
+ */
+export function convertMinor(minor: number, from: string, to: string, rate: number): number {
+  return toMinor(fromMinor(minor, from) * rate, to);
+}
+
+/** Re-express an amount read in one currency's minor units in another's, same major value (no rate). */
+export function rescaleMinor(minor: number, from: string, to: string): number {
+  return convertMinor(minor, from, to, 1);
+}
+
 export function formatMoney(minor: number, currency = "USD"): string {
   const digits = minorUnits(currency);
   const v = fromMinor(minor, currency);

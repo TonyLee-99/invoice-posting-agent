@@ -1,5 +1,5 @@
 import type { InvoiceFields, LlmExtraction, ScalarField } from "@ipa/domain";
-import { SCALAR_FIELDS, parseAmount, parseDate, toMinor } from "@ipa/domain";
+import { SCALAR_FIELDS, convertMinor, parseAmount, parseDate, rescaleMinor, toMinor } from "@ipa/domain";
 
 /** Extraction -> canonical posting fields (integer minor units). Credit-note magnitudes stay positive. */
 export function toFields(e: LlmExtraction): InvoiceFields {
@@ -37,7 +37,10 @@ export function applyStatedFx(f: InvoiceFields, text: string): InvoiceFields {
   const close = (a: number, b: number) => Math.abs(a - b) <= Math.max(2, Math.abs(b) * 0.005);
   const withRate = { ...f, fxBase: from!, exchangeRate: rate };
   if (close(lineSum, f.subtotalMinor)) return { ...withRate, lineCurrency: f.currency }; // lines in the payable currency
-  if (close(Math.round(lineSum * rate), f.subtotalMinor)) return { ...withRate, lineCurrency: from! };
+  // toFields read the line amounts with the payable currency's exponent; in `from` they need its own (JPY 0, BHD 3).
+  const linesFrom = f.lines.map((l) => ({ ...l, amountMinor: rescaleMinor(l.amountMinor, f.currency!, from!) }));
+  const convertedSum = linesFrom.reduce((s, l) => s + convertMinor(l.amountMinor, from!, f.currency!, rate), 0);
+  if (close(convertedSum, f.subtotalMinor)) return { ...withRate, lineCurrency: from!, lines: linesFrom };
   return withRate; // rate recorded; the lines do not add up either way, which the matcher reports
 }
 

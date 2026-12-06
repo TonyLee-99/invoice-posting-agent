@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contentHash, normalizeInvoiceNumber, normalizeVendorName, parseAmount, parseDate, toMinor, vendorNamesMatch } from "../src/index.ts";
+import { convertMinor, rescaleMinor } from "../src/index.ts";
 import type { InvoiceFields } from "../src/index.ts";
 
 describe("money", () => {
@@ -67,5 +68,15 @@ describe("content hash", () => {
     const reordered = Object.fromEntries(Object.entries(base).reverse()) as InvoiceFields;
     expect(contentHash(reordered)).toBe(contentHash(base));
     expect(contentHash({ ...base, totalMinor: 101 })).not.toBe(contentHash(base));
+  });
+});
+
+describe("convertMinor uses both currencies' exponents (review 2026-12, r3)", () => {
+  it("USD cents to JPY, BHD fils and back", () => {
+    expect(convertMinor(10_000, "USD", "JPY", 150)).toBe(15_000);
+    expect(convertMinor(10_000, "USD", "BHD", 0.376)).toBe(37_600);
+    expect(convertMinor(15_000, "JPY", "USD", 1 / 150)).toBe(10_000);
+    expect(rescaleMinor(12_345, "USD", "JPY")).toBe(123);
+    expect(rescaleMinor(12_345, "USD", "BHD")).toBe(123_450);
   });
 });

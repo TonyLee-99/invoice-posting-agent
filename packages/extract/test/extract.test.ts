@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LLMClient, LLMRequest, LLMResponse } from "@ipa/llm";
-import { baselineExtract, fieldConfidence, grounded, llmExtract, toFields } from "../src/index.ts";
+import { applyStatedFx, baselineExtract, fieldConfidence, grounded, llmExtract, toFields } from "../src/index.ts";
 
 const TEXT = `TAX INVOICE          Nordhafen Workshop Supplies GmbH
 Invoice Number:           IN0089266
@@ -66,5 +66,15 @@ describe("regex baseline", () => {
     expect(b.invoice_date.value).toBe("2026-04-30");
     expect(b.total.value).toBe(1369.9);
     expect(b.currency.value).toBe("EUR");
+  });
+});
+
+describe("FX conversion confuses source and destination minor units (review 2026-12, r3): stated-rate detection", () => {
+  it("USD lines on a JPY invoice are re-expressed in cents once the printed rate shows they are USD", () => {
+    // toFields read the lines with JPY's exponent (0): 100.00 USD became 100 "minor units".
+    const f = { vendorName: "V", vendorTaxId: null, invoiceNumber: "1", poNumber: null, invoiceDate: "2026-01-01", dueDate: null, currency: "JPY", documentType: "invoice" as const, subtotalMinor: 15_000, taxMinor: 0, freightMinor: null, totalMinor: 15_000, lines: [{ description: "Calibration", quantity: 1, unitPrice: 100, amountMinor: 100 }] };
+    const out = applyStatedFx(f, "Rate: 1 USD = 150 JPY");
+    expect(out.lineCurrency).toBe("USD");
+    expect(out.lines[0]!.amountMinor).toBe(10_000);
   });
 });

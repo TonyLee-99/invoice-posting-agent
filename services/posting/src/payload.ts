@@ -1,5 +1,5 @@
 import type { InvoiceFields } from "@ipa/domain";
-import { canonicalJson, fromMinor, sha256 } from "@ipa/domain";
+import { canonicalJson, convertMinor, fromMinor, sha256 } from "@ipa/domain";
 import type { BillCreate, BillLine } from "@ipa/qbo";
 
 export const MARKER_PREFIX = "ipa-ref:";
@@ -44,8 +44,10 @@ export function buildBill(fields: InvoiceFields, opts: { qboVendorId: string; re
   if (fields.lineCurrency && fields.lineCurrency !== cur) {
     if (!fields.exchangeRate) throw new Error("dual-currency invoice without an exchange rate cannot be posted");
   }
-  const rate = fields.lineCurrency && fields.lineCurrency !== cur ? fields.exchangeRate! : 1; // lines in fxBase -> payable
-  const srcLines = fields.lines.map((l) => ({ ...l, amountMinor: Math.round(l.amountMinor * rate) }));
+  const lineCcy = fields.lineCurrency && fields.lineCurrency !== cur ? fields.lineCurrency : cur;
+  const rate = lineCcy !== cur ? fields.exchangeRate! : 1; // lines in fxBase -> payable
+  // Each currency's own exponent: line minor units are in lineCcy, the Bill's in the payable currency.
+  const srcLines = fields.lines.map((l) => ({ ...l, amountMinor: lineCcy === cur ? l.amountMinor : convertMinor(l.amountMinor, lineCcy, cur, rate) }));
   const lines: BillLine[] = [];
   if (srcLines.length) {
     for (const l of srcLines) lines.push(line(l.amountMinor, cur, l.description, acc.expense));
