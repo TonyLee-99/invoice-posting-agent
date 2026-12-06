@@ -47,7 +47,7 @@ flowchart LR
   W -->|1 query by DocNumber| Q[(QuickBooks Online<br/>emulator / real adapter)]
   W -->|2 create Bill ?requestid=| Q
   W -->|uncertain| RQ[Recovery queue]
-  RQ --> IA[Investigator agent: read-only tools,<br/>also over MCP] --> G{Deterministic gate} --> P[Person executes<br/>via RecoveryDesk]
+  RQ --> IA[Investigator: rules, or LLM agent with<br/>read-only tools; API route + MCP] --> P[Controller resolves<br/>via RecoveryDesk] --> G{Deterministic gate<br/>re-checked before executing}
   N[Scheduled reconciliation<br/>ledger wins] --> Q
   N --> RQ
 ```
@@ -61,7 +61,7 @@ response for a repeat), **query-before-every-write** by DocNumber with an integr
 
 ```bash
 make init                         # npm ci + Playwright browser; needs Node 24 and Postgres 16 on localhost
-make check                        # lint, types, 309 unit/fault/API tests, 50-seed chaos, replay eval diffs — zero LLM calls
+make check                        # lint, types, unit/fault/API tests, 50-seed chaos, replay eval diffs — zero LLM calls
 make demo & npm run dev -w @ipa/review   # API + worker + QBO emulator on :4000, review UI on :3000
 ```
 
@@ -97,7 +97,7 @@ Without credentials each target prints `SKIP` and exits 0; the same scripts are 
 | End to end on extracted fields (threshold 0.9) | **23/40** match the expected outcome; clean invoices auto-approved **8/24** (16 held for a person) | — | `results/routing.json` |
 | LLM cost / latency per invoice | **$0.0012**, p50 9.3 s (mostly `claude -p` process start) | — | `results/cost.json` |
 | Same invoice received twice (148 **Simulated** second arrivals: same file, re-scan, reformatted or mistyped number) | **130/148** flagged; **0** auto-approved; next-invoice controls held as duplicates **0/37** | the 18 misses were held or rejected for another reason (credit note, unknown vendor) | `results/duplicates.json` |
-| Recovery decisions on 42 frozen **Simulated** recovery items (14 scenarios; labels and metrics pre-registered) | runbook rules + deterministic gate: **30/42** correct, **0** unsafe; LLM investigator: **not run yet** | shipped runbook rules alone: 27/42, **6 unsafe** (retry of a hand-keyed copy, confirming an uncleared outage) | `results/recovery_agent.json` |
+| Recovery decisions on 42 frozen **Simulated** recovery items (14 scenarios; labels and metrics pre-registered) | runbook rules + deterministic gate: **30/42** correct, **0** unsafe (10 of 14 scenarios solved); the gate runs inside RecoveryDesk, so this is what the API executes; LLM investigator: **not run yet** | shipped runbook rules alone: 27/42, **6 unsafe** (retry of a hand-keyed copy, confirming an uncleared outage) | `results/recovery_agent.json` |
 
 Error analysis, calibration table and provenance: `docs/EVAL.md`. Real bugs found by the suite: `docs/INCIDENTS.md`.
 
@@ -127,7 +127,13 @@ Emulator differences and every QBO assumption with its source: `docs/QBO_SEMANTI
   it was built. Only the deterministic arms have numbers. One of the 10 eval drafts and most demo drafts have no
   recorded reply after the matcher fixes changed their inputs; they show as "no draft", not as text.
 - The container stack is validated with `docker compose config` and the same processes were run natively; the images
-  were not built here (no Docker daemon).
+  were not built here (no Docker daemon). With the default replay backend the image extracts only the cached demo
+  documents; a new upload is stored and goes to review as `extraction_failed` until a live backend is configured.
+- The MCP server is stdio-only with no authentication of its own; it connects as the `ipa_readonly` database role and
+  limits local reads to the named recovery item, but ledger reads are realm-wide.
+- The worker's lease guard keeps a margin of two request timeouts; a token refresh plus a 401 retry can take up to four,
+  so on that path a slow request can still outlive the lease (query-first and the stable requestid then prevent a
+  duplicate in every injected scenario, but the "a stale worker never sends" invariant does not strictly hold).
 - Credit notes, payments and tax codes are out of scope. The duplicate check needs a resolved vendor, so a second
   copy held for an unknown vendor is not marked as a duplicate (6 of 148 constructed re-sends).
 

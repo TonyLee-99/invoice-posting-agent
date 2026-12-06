@@ -75,7 +75,7 @@ matching cases, 300 chaos seeds.
 | B4 | PASS after the dual-currency rule (was FAIL 0.975) — self-consistency check, not independent evidence | original 40-doc set: 39/40 = 0.975 before, **40/40** after the general dual-currency rule (same labels, label generator v1 and v2 agree on this set). Larger check, all 297 labelled docs: 296/297 = 0.997 with label generator v2 (288/297 = 0.970 under v1, which assumed every generated "clean" case was clean even when its own labels were incomplete or did not add up). Added: 16 FX variants (4 dual-currency docs × reference agrees / off 3% / no reference / rate not printed), 16/16. Remaining miss: a multi-invoice file whose label fields describe only the first invoice (`results/matching.json`). Caveat: generator v2 was written after seeing v1's misses, so the 297-doc number is not independent evidence |
 | B5 | PASS | end-to-end confusion matrix reported (0.575 agreement; errors mostly in the safe direction) |
 | B6 | PARTIAL (point estimate met, not established) | 8/8 auto-approvals correct (n=8, Wilson 0.68–1.00); 0 false approvals at any threshold 0.5–0.95; n too small to establish 0.98 |
-| B7 | PARTIAL | reliability table reported; ECE/Brier and a fitted calibrator not done (heuristic score) |
+| B7 | PARTIAL | reliability table and ECE/Brier reported (routing score Brier 0.042 / ECE 0.0605 vs raw self-report 0.040 / 0.031: no better); no fitted calibrator (heuristic score) |
 | B8 | PASS | $0.0012/invoice, LLM p50 9.3 s / p95 22.0 s (`results/cost.json`) |
 | B9 | PASS (numeric-presence check) | 9/9 drafts use only numbers present in their input; 1 of 10 not re-run after the matcher fixes (first run 4/10; INC-6) |
 | C1 | PASS | `make check` green offline, `live: 0` LLM calls |

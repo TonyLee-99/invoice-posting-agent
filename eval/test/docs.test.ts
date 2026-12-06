@@ -57,6 +57,10 @@ describe("recovery investigator numbers", () => {
     expect(e).toContain(`| shipped runbook rules | ${s.runbook.correct} (${f3(s.runbook.accuracy)}, ${ci(s.runbook.accuracyCI95)}) | ${s.runbook.unsafeRaw} | ${s.runbook.unsafeFinal} | ${s.runbook.escalated} |`);
     expect(e).toContain(`| runbook rules + validator | ${s.runbook_validated.correct} (${f3(s.runbook_validated.accuracy)}, ${ci(s.runbook_validated.accuracyCI95)}) | ${s.runbook_validated.unsafeRaw} | **${s.runbook_validated.unsafeFinal}** | ${s.runbook_validated.escalated} |`);
     if (s.agent.n === 0) expect(e).toContain("| LLM investigator + validator | **not run** |");
+    const sc = j("recovery_agent.json").byScenario;
+    expect(e).toContain(`| shipped runbook rules | ${sc.runbook.solved} | ${sc.runbook.withUnsafeFinal} |`);
+    expect(e).toContain(`| runbook rules + gate | ${sc.runbook_validated.solved} | **${sc.runbook_validated.withUnsafeFinal}** |`);
+    expect(read("README.md")).toContain(`(${sc.runbook_validated.solved} of ${sc.runbook_validated.scenarios} scenarios solved)`);
     const pre = j("recovery_agent_prereg.json");
     expect(e).toContain("results/recovery_agent_prereg.json");
     expect(pre.cases.sha256).toBe(j("recovery_agent.json").casesSha256);

@@ -17,9 +17,16 @@ cleared.
 - Every proposal, from the agent or from the runbook rules, goes through `validateProposal`: the RecoveryDesk
   preconditions plus checks RecoveryDesk could not see (a same-vendor, same-total Bill under another number blocks a
   retry; a retry of a requestid collision or a rejected payload is refused as futile). A failed proposal is shown as
-  an escalation with the violations. A person executes the approved action through RecoveryDesk, which re-checks.
+  an escalation with the violations. A person executes the approved action through RecoveryDesk, which runs the same
+  gate again before executing (since 2026-12-06; before that the gate ran on proposals only, and a person following
+  the runbook could still retry a hand-keyed copy).
 - The same tools are served over MCP (`make mcp`, stdio, all tools annotated read-only), so an operator's own agent
-  client can investigate the queue without write access.
+  client can investigate the queue without write access: the server connects as the `ipa_readonly` role, and local
+  reads are refused for any invoice or job other than the named item's.
+- Tool protocol: JSON in the prompt over stateless `claude -p` calls, not native tool use, because the $0 backend is the
+  subscription CLI with tools disabled. Each step resends the transcript and pays the CLI's process start (about 9 s
+  p50 per call in the extraction eval). Pointing `claude -p --mcp-config` at the MCP server would give native tool
+  calls; that arm is not built.
 - The eval replays frozen snapshots (`SnapshotSource`, same answers as the live source; tested), so agent runs are
   cached per call and re-checked in CI from the cache. Labels and metrics were registered before any agent run
   (`results/recovery_agent_prereg.json`, with its hash).

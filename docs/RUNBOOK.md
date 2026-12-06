@@ -7,11 +7,16 @@
   start without `IPA_API_KEYS=user:role:key,...` unless `IPA_DEMO_MODE=1`; `/api/health`, `/api/ready`), `worker.ts`
   (stateless, run 2+), `reconcile.ts` (every `RECONCILE_INTERVAL_MS`, or `RECONCILE_ONCE=1` from cron), `mcp.ts`
   (read-only MCP server over the recovery queue), `emulator.ts`. QBO settings: `src/config.ts`.
-- Roles: clerk (read, upload, edit), approver (approve/reject; not their own latest edit or upload), controller
+- Roles: clerk (read, upload, edit), approver (approve/reject; not an invoice they uploaded or edited at any point), controller
   (recovery, reconciliation, switches). The database login used by API and worker should be a member of `ipa_app`
   (migration 004): the audit log is append-only for it.
-- Tracing: `IPA_TRACE_FILE=<path>` writes OpenTelemetry spans (GenAI conventions for model and tool calls) as JSONL;
-  `make trace-demo` produces `results/traces/trace_demo.jsonl`.
+- Tracing: `IPA_TRACE_FILE=<path>` in the API, worker and reconciler writes OpenTelemetry spans (GenAI conventions for
+  model and tool calls) as JSONL. The approval's traceparent is stored on the outbox row; the worker's `post_bill` span
+  links to it, so an upload can be followed to its Bill across processes. `make trace-demo` produces
+  `results/traces/trace_demo.jsonl`.
+- MCP: `bin/mcp.ts` sets every session to the `ipa_readonly` role (migration 005) and refuses to start if that session
+  can still write invoices; the connecting login must be a member of `ipa_readonly`.
+- Intake: the API re-runs extraction for uploads left RECEIVED at start and every `IPA_INTAKE_SWEEP_MS` (default 30 s).
 - Migrations: `bin/migrate.ts` as the schema owner (the API also migrates on start unless `IPA_MIGRATE_ON_START=0`).
 - Rollback: stop workers (outbox rows wait), deploy the previous version, start workers. Never delete outbox rows.
 
@@ -40,8 +45,11 @@
   keyed by hand, possibly with a mistyped DocNumber. A DocNumber query does not find it; search the vendor for the same
   total (`ledger_search` in the investigator tools). If found → `close_not_posted`; never `retry` (duplicate payment).
 - **auth_failure**: reconnect (OAuth), then `confirm_auth_restored`; it is refused while ledger reads still fail.
-- Investigator: `make mcp` serves the read-only tools to an MCP client; `investigate()` proposes one action and
-  `validateProposal` blocks unsafe ones (ADR-0005). A person executes the resolution here; nothing is automatic.
+- Investigator: `POST /api/recovery/:id/investigate` (approver) shows what the runbook rules propose, and what the LLM
+  investigator proposes when `IPA_INVESTIGATOR_MODEL` is set, each with the gate's verdict; `make mcp` serves the same
+  read-only tools to an MCP client (ADR-0005). A controller executes the resolution here; nothing is automatic.
+- Every resolution passes the same gate (`validateProposal`) inside RecoveryDesk before it executes: a retry is refused
+  while a same-vendor, same-total Bill exists under another number, or when the ledger search could not reach the end.
 - Every resolution re-queries the ledger and stores the evidence on the item.
 
 ## 4. Reconciliation differences (ledger is the system of record)

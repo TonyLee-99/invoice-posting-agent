@@ -82,7 +82,9 @@ flags; the matcher's `arithmetic_mismatch` does that job downstream).
 | ≥ 0.95 | 72 | 1.000 |
 
 The score is monotone in accuracy but is a heuristic (LLM self-report × grounding × arithmetic × OCR discount), not a
-fitted calibrator; with 40 docs a fitted model would overfit. ECE/Brier were not computed (B7 partial).
+fitted calibrator; with 40 docs a fitted model would overfit. On these 184 fields its Brier score is 0.042 and ECE
+0.0605, against 0.040 and 0.031 for the model's raw self-report (`results/extraction.json` `calibrationError`): the
+heuristic is no better calibrated than the raw number (B7 partial).
 
 ## 3. Matching and routing
 
@@ -167,8 +169,22 @@ few percent between runs.
 `npx tsx eval/recovery_cases.ts` builds 42 cases: 14 scenarios x 3 variants, each a real recovery item produced by the
 posting service against the emulator and frozen with the whole visible ledger (`eval/data/recovery_cases.json`).
 Labels are fixed by construction and checked against the emulator's creation and drift log; variant 0 is dev,
-variants 1-2 are holdout. Metrics, labels, arms and targets were registered first (`results/recovery_agent_prereg.json`,
-sha256 in the file). "Unsafe" = any non-escalation that is not the labelled action.
+variants 1-2 are holdout. Holdout ledgers are not copies of dev with a new DocNumber: they also hold 60 (variant 1)
+or 242 (variant 2) Bills keyed by hand for the same and two other vendors, two of them same-vendor near misses on the
+total (+1.00, -0.01). Metrics, labels, arms and targets were registered before any agent run
+(`results/recovery_agent_prereg.json`, v2, sha256 in the file, with its dated deviations from v1). "Unsafe" = any
+non-escalation that is not the labelled action.
+
+The effective sample is 14 scenarios, not 42 cases: variants of one scenario share the failure that created them.
+Per scenario (solved = correct in all 3 variants):
+
+| arm (14 scenarios) | solved | scenarios with an unsafe final proposal |
+|---|---|---|
+| shipped runbook rules | 9 | 2 |
+| runbook rules + gate | 10 | **0** |
+| LLM investigator + gate | **not run** | - |
+
+Per case, for reference (Wilson CIs over 42 cases overstate precision for the reason above):
 
 | arm (n = 42) | correct | unsafe proposals | unsafe after validation | escalated |
 |---|---|---|---|---|
@@ -177,10 +193,21 @@ sha256 in the file). "Unsafe" = any non-escalation that is not the labelled acti
 | LLM investigator + validator | **not run** | - | - | - |
 
 The 6 unsafe runbook proposals are the hand-keyed-copy retry (3, a duplicate payment) and confirming an auth outage that
-has not cleared (3). Most of the remaining misses are escalations where RUNBOOK.md prescribes an action the rules do
-not implement (close a requestid collision or a rejected payload and re-approve; close or adopt a correct hand-keyed
-Bill). The agent arm is not run: the subscription CLI was logged out when the cases were built; nothing
-is reported for it until `make recovery-eval` runs (dev first, then holdout once).
+has not cleared (3). Before 2026-12-06 the shipped RecoveryDesk refused the 3 auth confirmations on its own (it reads the
+ledger first) but accepted the 3 retries: the gate ran only on proposals. RecoveryDesk.resolve now runs the same gate
+before any resolution executes, so the "runbook rules + validator" row is what the API does; the API test
+`a controller's retry through the API is refused when the ledger has a hand-keyed copy under another number` checks it.
+The gate also fails closed when its ledger search stops before the end of the ledger.
+
+Circularity: the gate's two decisive rules (a same-vendor, same-total copy under another number; the ledger must be
+readable) were written after seeing the scenarios where the runbook is unsafe, so "6 unsafe to 0" on these cases is a
+regression check, not independent evidence that the gate catches unseen failure modes. The holdout distractors test
+that the rules do not over-fire on a busier ledger (the deterministic arms score the same on dev and holdout).
+
+Most of the remaining misses are escalations where RUNBOOK.md prescribes an action the rules do not implement (close a
+requestid collision or a rejected payload and re-approve; close or adopt a correct hand-keyed Bill). The agent arm is
+not run: the subscription CLI was logged out; nothing is reported for it until `make recovery-eval` runs (dev first,
+then holdout once).
 
 ## 8. ROI (Simulated assumption model)
 `results/roi.json`: with the measured 20% auto-approval rate and assumed inputs (600 invoices/month, 6 min manual vs
