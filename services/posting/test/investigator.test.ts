@@ -2,12 +2,14 @@
 // the measured run is eval/recovery_agent.ts.
 import { afterEach, describe, expect, it } from "vitest";
 import type { LLMClient, LLMRequest, LLMResponse } from "@ipa/llm";
-import type { Harness } from "../src/index.ts";
+import type { Harness, InvestigationSource, ProposalAction, RecoveryKind, Resolution } from "../src/index.ts";
+import { APPLIES_TO, RECOVERY_KINDS, proposalActionOf } from "../src/investigator/proposal.ts";
 import { LiveSource, RecoveryDesk, SnapshotSource, captureSnapshot, connectReadOnly, createHarness, drain, investigate, runTool, runbookProposal, seedApproved, toResolution, validateProposal } from "../src/index.ts";
 
 let h: Harness;
 afterEach(async () => {
   await h?.close();
+  h = undefined as unknown as Harness;
 });
 
 const say = (text: string, req: LLMRequest): LLMResponse => ({ text, model: req.model, backend: "script", usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }, costUsd: 0.001, latencyMs: 1, cached: false, cacheKey: "k" });
@@ -163,5 +165,48 @@ describe("MCP server", () => {
     } finally {
       await ro.end();
     }
+  });
+});
+
+describe("recovery proposals and executable recovery actions disagree (review 2026-12, r3 #4)", () => {
+  const actions = Object.keys(APPLIES_TO) as ProposalAction[];
+  const stub = (kind: RecoveryKind): InvestigationSource => ({
+    item: async () => ({ id: 1, kind, invoiceId: null, outboxId: null, billId: null, detail: {}, openedAt: new Date(0).toISOString() }) as never,
+    invoice: async () => null, job: async () => null, posting: async () => null, audit: async () => [],
+    ledgerByDocNumber: async () => [], ledgerBill: async () => null,
+    ledgerSearch: async () => ({ bills: [], complete: true, scanned: 0 }), ledgerReadable: async () => true, lastAttemptAgeMs: async () => null,
+  }) as InvestigationSource;
+
+  it("the gate refuses exactly the action/kind pairs outside the shared table, for every action and kind", async () => {
+    for (const kind of RECOVERY_KINDS)
+      for (const action of actions) {
+        const v = await validateProposal(stub(kind), { action, reason: "test", billId: "B1", evidence: [] });
+        expect(v.violations.some((m) => m.includes("does not apply")), `${action} on ${kind}`).toBe(!APPLIES_TO[action].includes(kind));
+      }
+  });
+
+  it("every proposal maps to a desk resolution that carries out the same action", () => {
+    for (const action of actions) {
+      const { resolution } = toResolution({ action, reason: "test", billId: "B1", evidence: [] }, { billId: "B1" } as never);
+      if (action === "escalate") expect(resolution).toBeNull();
+      else expect(proposalActionOf(resolution!.action)).toBe(action);
+    }
+  });
+
+  it("RecoveryDesk refuses the same pairs the gate refuses, before touching the ledger", async () => {
+    h = await createHarness();
+    const desk = new RecoveryDesk(h.db, h.qbo);
+    const res: Record<Exclude<ProposalAction, "escalate">, Resolution> = {
+      adopt: { action: "adopt", billId: "B1" }, retry: { action: "retry" }, close_not_posted: { action: "close_not_posted", reason: "test" },
+      void_duplicate: { action: "confirm_duplicate_voided" }, accept_ledger: { action: "accept_ledger" },
+      acknowledge_deleted: { action: "acknowledge_deleted", reason: "test" }, confirm_auth_restored: { action: "confirm_auth_restored" },
+    };
+    for (const kind of RECOVERY_KINDS)
+      for (const [action, r] of Object.entries(res) as [Exclude<ProposalAction, "escalate">, Resolution][]) {
+        await h.db.query("update recovery_queue set resolved_at = now() where resolved_at is null");
+        const id = (await h.db.query("insert into recovery_queue (kind, bill_id) values ($1, 'B1') returning id", [kind])).rows[0].id as number;
+        const err = await desk.resolve(id, r, "controller").then(() => null, (e: Error) => e);
+        expect(Boolean(err?.message.includes("does not apply")), `${action} on ${kind}: ${err?.message}`).toBe(!APPLIES_TO[action].includes(kind));
+      }
   });
 });

@@ -6,7 +6,7 @@ import { ConflictError, NotFoundError, audit, setStatus } from "./transitions.ts
 import { sameContent } from "./worker.ts";
 import { toMinor } from "@ipa/domain";
 import { LiveSource } from "./investigator/source.ts";
-import { validateProposal } from "./investigator/proposal.ts";
+import { APPLIES_TO, proposalActionOf, validateProposal } from "./investigator/proposal.ts";
 import type { Proposal } from "./investigator/proposal.ts";
 
 export type Resolution =
@@ -47,6 +47,8 @@ export class RecoveryDesk {
     if (item.resolved_at) throw new ConflictError("already resolved");
     const job = item.outbox_id ? (await this.db.query("select * from outbox where id = $1", [item.outbox_id])).rows[0] : null;
     let evidence: Record<string, unknown> = {};
+    const pa = proposalActionOf(r.action);
+    if (!(APPLIES_TO[pa] as readonly string[]).includes(item.kind)) throw new ConflictError(`${r.action} does not apply to a ${item.kind} item`);
 
     // The same deterministic gate the investigator's proposals pass, on the execution path: whoever calls this (API,
     // UI, a person following the runbook, a future auto-executor) cannot run a resolution the gate refuses. The only

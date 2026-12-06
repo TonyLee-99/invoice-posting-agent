@@ -11,6 +11,29 @@ import { sameAsJob } from "./source.ts";
 export const ACTIONS = ["adopt", "retry", "close_not_posted", "void_duplicate", "accept_ledger", "acknowledge_deleted", "confirm_auth_restored", "escalate"] as const;
 export type ProposalAction = (typeof ACTIONS)[number];
 
+export const RECOVERY_KINDS = ["unknown_outcome", "ambiguous_remote", "remote_rejected", "requestid_collision", "reconcile_mismatch", "orphan_remote_bill", "auth_failure"] as const;
+export type RecoveryKind = (typeof RECOVERY_KINDS)[number];
+
+/**
+ * The one table of which action applies to which recovery item kind. The gate (validateProposal) and RecoveryDesk
+ * both read it, so a proposal the gate accepts is one the desk can execute, and the other way round.
+ */
+export const APPLIES_TO: Record<ProposalAction, readonly RecoveryKind[]> = {
+  adopt: ["unknown_outcome", "ambiguous_remote", "orphan_remote_bill"],
+  retry: ["unknown_outcome", "ambiguous_remote"],
+  close_not_posted: ["unknown_outcome", "ambiguous_remote", "remote_rejected", "requestid_collision"],
+  void_duplicate: ["orphan_remote_bill"],
+  accept_ledger: ["reconcile_mismatch"],
+  acknowledge_deleted: ["reconcile_mismatch"],
+  confirm_auth_restored: ["auth_failure"],
+  escalate: RECOVERY_KINDS,
+};
+
+/** The proposal action a RecoveryDesk resolution carries out (confirm_duplicate_voided completes void_duplicate). */
+export function proposalActionOf(resolutionAction: Resolution["action"]): ProposalAction {
+  return resolutionAction === "confirm_duplicate_voided" ? "void_duplicate" : resolutionAction;
+}
+
 export const Proposal = z.object({
   action: z.enum(ACTIONS),
   billId: z.string().min(1).nullish(),
@@ -38,11 +61,11 @@ export async function validateProposal(src: InvestigationSource, p: Proposal, op
   const bill = billId ? await src.ledgerBill(billId) : null;
   const need = (cond: boolean, msg: string) => void (cond || v.push(msg));
 
+  need((APPLIES_TO[p.action] as readonly string[]).includes(item.kind), `${p.action} does not apply to ${item.kind}`);
   switch (p.action) {
     case "escalate":
       break;
     case "adopt":
-      need(["unknown_outcome", "ambiguous_remote", "orphan_remote_bill"].includes(item.kind), `adopt does not apply to ${item.kind}`);
       need(Boolean(job), "no posting job to adopt for");
       need(Boolean(bill), `bill ${billId ?? "(none)"} not found in the ledger`);
       need(!posting, `invoice is already posted as bill ${posting?.billId}; an extra bill is a duplicate to void`);
@@ -77,9 +100,6 @@ export async function validateProposal(src: InvestigationSource, p: Proposal, op
       break;
     case "void_duplicate":
       need(Boolean(bill), `bill ${billId ?? "(none)"} not found in the ledger`);
-      // Only an orphan item can be closed after the void (confirm_duplicate_voided); for an ambiguous item adopt one copy
-      // first, and reconciliation then opens the other as an orphan.
-      need(item.kind === "orphan_remote_bill", `void_duplicate does not apply to ${item.kind}`);
       if (bill) {
         need(Boolean(bill.markerRequestId), "bill was keyed by hand, not by this integration; voiding it is the vendor/AP team's call");
         need(!posting || posting.billId !== bill.id, "this bill is the invoice's recorded posting, not a duplicate");
@@ -92,15 +112,12 @@ export async function validateProposal(src: InvestigationSource, p: Proposal, op
       }
       break;
     case "accept_ledger":
-      need(item.kind === "reconcile_mismatch", "accept_ledger applies to reconcile mismatches");
       need(Boolean(bill), "bill no longer exists");
       break;
     case "acknowledge_deleted":
-      need(item.kind === "reconcile_mismatch", "acknowledge_deleted applies to reconcile mismatches");
       need(Boolean(billId) && !bill, "bill still exists in the ledger");
       break;
     case "confirm_auth_restored":
-      need(item.kind === "auth_failure", "confirm_auth_restored applies to auth failures");
       need(await src.ledgerReadable(), "ledger read still fails");
       break;
   }
