@@ -88,6 +88,10 @@ heuristic is no better calibrated than the raw number (B7 partial).
 
 ## 3. Matching and routing
 
+Scope of these numbers: the matcher and router are called directly (no database, PO reservations or service-level
+duplicate checks), under an eval policy with no amount cap (`autoApproveCapMinor` 1e12; the shipped default is
+$10,000.00 per invoice, checked in USD). They measure the decision rules, not the shipped service's auto-approval rate.
+
 - **Matcher self-consistency check on label fields** — POs, receipts and vendors are generated from the same labels
   (`eval/procure.ts`) and the expected outcomes follow my rules, so this is **not independent evidence**; it shows the
   implementation follows the stated policy (isolates the deterministic matcher; `npx tsx eval/match_eval.ts` → `results/matching.json`):
