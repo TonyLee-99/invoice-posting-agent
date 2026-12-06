@@ -20,12 +20,16 @@ export interface ParsedDoc {
 
 /** A PDF page with fewer characters than this in its text layer is treated as scanned and OCR'd. */
 const MIN_TEXT_CHARS_PER_PAGE = 40;
+/** Invoices are short; a longer PDF goes to a person instead of being rendered and OCR'd page by page. */
+export const DEFAULT_MAX_PDF_PAGES = 20;
+
+export class PageLimitError extends Error {}
 
 export class Parser {
   // One shared OCR worker, created once even when many documents are parsed concurrently.
   private worker: Promise<Worker> | null = null;
 
-  constructor(private readonly opts: { cacheDir: string; tessdataDir: string; offline?: boolean }) {}
+  constructor(private readonly opts: { cacheDir: string; tessdataDir: string; offline?: boolean; maxPages?: number }) {}
 
   /** Parse a document, cache-first by content hash. With `offline`, a cache miss is an error (CI). */
   async parse(file: string, mime: string, knownSha256?: string): Promise<ParsedDoc> {
@@ -43,7 +47,7 @@ export class Parser {
     const t0 = Date.now();
     let doc: Omit<ParsedDoc, "ms" | "sha256">;
     if (mime === "application/pdf") {
-      const layer = await pdfTextLayer(bytes);
+      const layer = await pdfTextLayer(bytes, this.opts.maxPages ?? DEFAULT_MAX_PDF_PAGES);
       if (layer.text.replace(/\s/g, "").length >= MIN_TEXT_CHARS_PER_PAGE * layer.pages) {
         doc = { method: "text_layer", pages: layer.pages, text: layer.text, ocrConfidence: null };
       } else {
@@ -86,7 +90,8 @@ export class Parser {
     try {
       try {
         // Async with a timeout: a large scan must not block the API's event loop or hang the request.
-        await execFileAsync("pdftoppm", ["-r", "200", "-png", file, path.join(dir, "p")], { timeout: 60_000 });
+        // -l: never render past the page limit (the page count was already checked, this bounds a lying header too).
+        await execFileAsync("pdftoppm", ["-r", "200", "-l", String(this.opts.maxPages ?? DEFAULT_MAX_PDF_PAGES), "-png", file, path.join(dir, "p")], { timeout: 60_000 });
       } catch (e) {
         const err = e as NodeJS.ErrnoException & { killed?: boolean };
         throw new Error(err.code === "ENOENT" ? "scanned PDF needs pdftoppm (poppler) for OCR" : err.killed ? "pdftoppm timed out after 60 s" : `pdftoppm failed: ${err.message.slice(0, 200)}`, { cause: e });
@@ -106,11 +111,15 @@ export class Parser {
 }
 
 /** Text layer with lines rebuilt from glyph positions (pdf.js gives positioned runs, not lines). */
-export async function pdfTextLayer(bytes: Buffer): Promise<{ text: string; pages: number }> {
+export async function pdfTextLayer(bytes: Buffer, maxPages = Infinity): Promise<{ text: string; pages: number }> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const fonts = path.join(path.dirname(new URL(import.meta.resolve("pdfjs-dist/package.json")).pathname), "standard_fonts") + "/";
   const task = pdfjs.getDocument({ data: new Uint8Array(bytes), useSystemFonts: false, standardFontDataUrl: fonts, verbosity: 0 });
   const doc = await task.promise;
+  if (doc.numPages > maxPages) {
+    await task.destroy();
+    throw new PageLimitError(`PDF has ${doc.numPages} pages; the intake limit is ${maxPages}`);
+  }
   const pageTexts: string[] = [];
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);

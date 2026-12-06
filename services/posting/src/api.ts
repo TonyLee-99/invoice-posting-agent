@@ -17,6 +17,9 @@ import { LiveSource } from "./investigator/source.ts";
 import { runbookProposal, toResolution, validateProposal } from "./investigator/proposal.ts";
 import { investigate } from "./investigator/agent.ts";
 
+const UPLOAD_MIME = ["application/pdf", "image/png", "image/jpeg"];
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
 export interface ApiDeps {
   db: Db;
   svc: PostingService;
@@ -32,6 +35,10 @@ export interface ApiDeps {
   logger?: boolean;
   /** Readiness probe beyond the DB: e.g. "worker heartbeat recent". */
   ready?: () => Promise<{ ok: boolean; detail: Record<string, unknown> }>;
+  /** Largest accepted upload (default 10 MB; larger requests get 413). */
+  maxUploadBytes?: number;
+  /** Uploads waiting for intake (status RECEIVED) above which new uploads get 429 (default 50). */
+  maxIntakeBacklog?: number;
   /** RecoveryDesk quiet period (default 120 s; tests use 0). */
   recoveryQuietPeriodMs?: number;
   /** LLM for the recovery investigator; without it the investigate route returns the runbook rules' proposal only. */
@@ -137,10 +144,14 @@ export function buildApi(d: ApiDeps) {
     return reply.type(file.endsWith(".png") ? "image/png" : inv.source_mime).send(createReadStream(file));
   });
   /** Upload: raw body with the document's content type; ?name=<file name>. The bytes are stored before extraction. */
-  app.post("/api/invoices", async (req, reply) => {
+  app.post("/api/invoices", { bodyLimit: d.maxUploadBytes ?? MAX_UPLOAD_BYTES }, async (req, reply) => {
     const p = who(req, "clerk");
     if (!d.pipeline) return reply.status(503).send({ error: "pipeline disabled" });
     const mime = String(req.headers["content-type"] ?? "").split(";")[0]!;
+    if (!UPLOAD_MIME.includes(mime)) return reply.status(415).send({ error: `unsupported document type ${mime || "(none)"}; send application/pdf, image/png or image/jpeg` });
+    // Backlog bound: refuse before storing, so a burst cannot queue unbounded OCR/LLM work. The client retries.
+    const backlog = Number((await d.db.query("select count(*) as n from invoices where status = 'RECEIVED'")).rows[0].n);
+    if (backlog >= (d.maxIntakeBacklog ?? 50)) return reply.status(429).header("retry-after", "30").send({ error: `intake backlog is full (${backlog} documents waiting); retry later` });
     const q = z.object({ name: z.string().min(1).max(200).optional() }).parse(req.query);
     if (!Buffer.isBuffer(req.body) || req.body.length === 0) return reply.status(400).send({ error: "send the document as the raw request body (application/pdf, image/png or image/jpeg)" });
     const { id } = await d.svc.receive({ bytes: req.body, mime, name: q.name ?? `upload-${Date.now()}` }, p.user);

@@ -1,11 +1,14 @@
-// Intake durability (2026-12 review): an upload must never be lost when parsing or the LLM fails, two uploads with
+// Intake durability: an upload must never be lost when parsing or the LLM fails, two uploads with
 // the same file name must not share storage, and an ungrounded vendor draft must be withheld.
 import { createHash } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { Parser } from "@ipa/extract";
+import { Parser } from "@ipa/extract";
 import type { LLMClient, LLMRequest, LLMResponse } from "@ipa/llm";
 import type { Harness, PipelineDeps } from "../src/index.ts";
-import { CONFIDENT, createHarness, draftExplanation, processReceived, receiveDocument, resumeIntake, simInvoice } from "../src/index.ts";
+import { CONFIDENT, DEMO_KEYS, INTAKE_LOCK, buildApi, createHarness, demoKeys, draftExplanation, intakeRunning, processReceived, receiveDocument, resumeIntake, simInvoice } from "../src/index.ts";
 
 let h: Harness;
 afterEach(async () => {
@@ -95,5 +98,73 @@ describe("vendor draft grounding at runtime", () => {
     const good: LLMClient = { name: "f", complete: async (q) => reply(JSON.stringify({ explanation: "The total 20000 is above the auto-approval cap.", email_subject: "Invoice", email_body: "Could you confirm the amount?" }), q) };
     await draftExplanation(deps(good), r.id);
     expect((await h.db.query("select explanation from invoices where id = $1", [r.id])).rows[0].explanation).toMatchObject({ withheld: false, grounded: true });
+  });
+});
+
+describe("intake has no resource envelope", () => {
+  it("at most maxConcurrentIntake extractions run at once; the rest wait and all finish", async () => {
+    h = await createHarness();
+    let now = 0, peak = 0;
+    const slow = { parse: async (file: string) => {
+      peak = Math.max(peak, ++now);
+      await new Promise((r) => setTimeout(r, 40));
+      now--;
+      return fakeParser.parse(file, "application/pdf");
+    } } as unknown as Parser;
+    const d: PipelineDeps = { ...deps(throwing), parser: slow, maxConcurrentIntake: 2 };
+    const out = await Promise.all(Array.from({ length: 6 }, (_, i) => receiveDocument(d, Buffer.from(`doc ${i}`), "application/pdf", `d${i}.pdf`)));
+    expect(peak).toBe(2);
+    expect(out.map((r) => r.status)).toEqual(Array(6).fill("NEEDS_REVIEW"));
+    expect(intakeRunning(d)).toBe(0);
+  });
+
+  it("an intake already running elsewhere is not extracted a second time by the sweep", async () => {
+    h = await createHarness();
+    let parses = 0;
+    const counting = { parse: async (file: string) => (parses++, fakeParser.parse(file, "application/pdf")) } as unknown as Parser;
+    const d: PipelineDeps = { ...deps(throwing), parser: counting };
+    const { id } = await h.svc.receive({ bytes: Buffer.from("busy"), mime: "application/pdf", name: "busy.pdf" });
+    const other = await h.db.connect(); // another process holding this invoice's intake claim
+    await other.query("select pg_advisory_lock($1, $2::int)", [INTAKE_LOCK, id]);
+    expect(await processReceived(d, id)).toMatchObject({ status: "RECEIVED", skipped: "intake already running" });
+    await resumeIntake(d);
+    expect(parses).toBe(0);
+    await other.query("select pg_advisory_unlock($1, $2::int)", [INTAKE_LOCK, id]);
+    other.release();
+    await resumeIntake(d);
+    expect(parses).toBe(1);
+    expect((await h.svc.get(id)).status).toBe("NEEDS_REVIEW");
+  });
+
+  it("a PDF over the page limit goes to a person with the reason, and its upload is kept", async () => {
+    h = await createHarness();
+    const dir = mkdtempSync(path.join(os.tmpdir(), "ipa-pages-"));
+    const parser = new Parser({ cacheDir: path.join(dir, "cache"), tessdataDir: dir, maxPages: 1 });
+    const two = Buffer.from("%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >> endobj\n4 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n", "latin1");
+    const r = await receiveDocument({ ...deps(throwing), parser }, two, "application/pdf", "two.pdf");
+    expect(r.status).toBe("NEEDS_REVIEW");
+    const audit = (await h.db.query("select detail from audit_log where invoice_id = $1 and action = 'extraction_failed'", [r.id])).rows;
+    expect(JSON.stringify(audit)).toMatch(/2 pages; the intake limit is 1/);
+    expect((await h.db.query("select count(*)::int as n from documents d join invoices i on i.source_sha256 = d.sha256 where i.id = $1", [r.id])).rows[0].n).toBe(1);
+  });
+
+  it("the upload route refuses oversize (413), unsupported (415) and backlogged (429) uploads before storing anything", async () => {
+    h = await createHarness();
+    const pipeline: PipelineDeps = deps(throwing);
+    const app = buildApi({ db: h.db, svc: h.svc, qbo: h.qbo, pipeline, resolveDocument: () => null, keys: demoKeys(), corsOrigins: [], maxUploadBytes: 1000, maxIntakeBacklog: 2 });
+    await app.ready();
+    const clerk = { authorization: `Bearer ${DEMO_KEYS.clerk}` };
+    const post = (body: Buffer, type = "application/pdf") => app.inject({ method: "POST", url: "/api/invoices?wait=0", headers: { ...clerk, "content-type": type }, payload: body });
+    expect((await post(Buffer.alloc(1001, 65))).statusCode).toBe(413);
+    expect((await post(Buffer.from("hello"), "text/plain")).statusCode).toBe(415);
+    await h.svc.receive({ bytes: Buffer.from("w1"), mime: "application/pdf", name: "w1.pdf" });
+    await h.svc.receive({ bytes: Buffer.from("w2"), mime: "application/pdf", name: "w2.pdf" });
+    const busy = await post(Buffer.from("third"));
+    expect(busy.statusCode).toBe(429);
+    expect(busy.headers["retry-after"]).toBe("30");
+    expect((await h.db.query("select count(*)::int as n from invoices")).rows[0].n).toBe(2);
+    await resumeIntake(pipeline);
+    expect((await post(Buffer.from("third"))).statusCode).toBe(202);
+    await app.close();
   });
 });

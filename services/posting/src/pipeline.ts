@@ -19,6 +19,31 @@ export interface PipelineDeps {
   parser: Parser;
   llm: LLMClient;
   model: string;
+  /** Intakes (parse + OCR + LLM extraction) running at once in this process; the rest wait. Default 2. */
+  maxConcurrentIntake?: number;
+}
+
+/** Advisory-lock namespace for "this invoice's intake is running" (reconcile uses 7342001). */
+export const INTAKE_LOCK = 7342002;
+
+const slots = new WeakMap<PipelineDeps, { running: number; waiting: (() => void)[] }>();
+async function withIntakeSlot<T>(d: PipelineDeps, fn: () => Promise<T>): Promise<T> {
+  let s = slots.get(d);
+  if (!s) slots.set(d, (s = { running: 0, waiting: [] }));
+  const slot = s;
+  while (slot.running >= (d.maxConcurrentIntake ?? 2)) await new Promise<void>((r) => slot.waiting.push(r));
+  slot.running++;
+  try {
+    return await fn();
+  } finally {
+    slot.running--;
+    slot.waiting.shift()?.();
+  }
+}
+
+/** Intakes running at once in this process (for metrics and tests). */
+export function intakeRunning(d: PipelineDeps): number {
+  return slots.get(d)?.running ?? 0;
 }
 
 const EXT: Record<string, string> = { "application/pdf": ".pdf", "image/png": ".png", "image/jpeg": ".jpg" };
@@ -40,8 +65,23 @@ export async function processDocument(d: PipelineDeps, file: string, mime: strin
 }
 
 /** Run parse + extraction + routing for one RECEIVED invoice. Safe to call again for the same id (no-op unless RECEIVED). */
-export async function processReceived(d: PipelineDeps, id: number): Promise<{ id: number; status: string }> {
-  return inSpan("intake", { "ipa.invoice_id": id, "gen_ai.request.model": d.model }, () => intake(d, id));
+export async function processReceived(d: PipelineDeps, id: number): Promise<{ id: number; status: string; skipped?: string }> {
+  return withIntakeSlot(d, async () => {
+    // Claim the invoice's intake across processes: the start-up/recurring sweep must not run a second, paid
+    // extraction of an upload that is still being processed elsewhere. The lock dies with the session.
+    const c = await d.svc.db.connect();
+    try {
+      const got = (await c.query("select pg_try_advisory_lock($1, $2::int) as ok", [INTAKE_LOCK, id])).rows[0].ok as boolean;
+      if (!got) return { id, status: (await d.svc.get(id)).status, skipped: "intake already running" };
+      try {
+        return await inSpan("intake", { "ipa.invoice_id": id, "gen_ai.request.model": d.model }, () => intake(d, id));
+      } finally {
+        await c.query("select pg_advisory_unlock($1, $2::int)", [INTAKE_LOCK, id]);
+      }
+    } finally {
+      c.release();
+    }
+  });
 }
 
 async function intake(d: PipelineDeps, id: number): Promise<{ id: number; status: string }> {

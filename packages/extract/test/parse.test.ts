@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { Parser, pdfTextLayer } from "../src/index.ts";
+import { DEFAULT_MAX_PDF_PAGES, PageLimitError, Parser, pdfTextLayer } from "../src/index.ts";
 
 /** Smallest valid one-page PDF with two text lines (hand-built so tests need no fixtures from data/). */
 function tinyPdf(lines: string[]): Buffer {
@@ -43,5 +43,39 @@ describe("parse", () => {
     expect((await offline.parse("/nonexistent.pdf", "application/pdf", first.sha256)).sha256).toBe(first.sha256);
     writeFileSync(path.join(dir, "b.pdf"), tinyPdf(["other"]));
     await expect(offline.parse(path.join(dir, "b.pdf"), "application/pdf")).rejects.toThrow(/cache miss/);
+  });
+});
+
+/** A valid PDF with `n` pages of text. */
+function pagesPdf(n: number): Buffer {
+  const objs: string[] = ["<< /Type /Catalog /Pages 2 0 R >>", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
+  const kids: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const content = `BT /F1 12 Tf 72 720 Td (INVOICE page ${i + 1} of ${n} with enough text to count as a text layer) Tj ET`;
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${objs.length + 2} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`);
+    kids.push(`${objs.length} 0 R`);
+    objs.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  }
+  objs[1] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${n} >>`;
+  let out = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objs.forEach((o, i) => { offsets.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}
+
+describe("intake has no resource envelope: page limit", () => {
+  it("a PDF over the page limit is refused before any page is parsed or rendered; one at the limit parses", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "parse-"));
+    const p = new Parser({ cacheDir: path.join(dir, "cache"), tessdataDir: path.join(dir, "tess"), maxPages: 5 });
+    writeFileSync(path.join(dir, "long.pdf"), pagesPdf(6));
+    await expect(p.parse(path.join(dir, "long.pdf"), "application/pdf")).rejects.toThrow(PageLimitError);
+    await expect(p.parse(path.join(dir, "long.pdf"), "application/pdf")).rejects.toThrow(/6 pages; the intake limit is 5/);
+    writeFileSync(path.join(dir, "ok.pdf"), pagesPdf(5));
+    expect((await p.parse(path.join(dir, "ok.pdf"), "application/pdf")).pages).toBe(5);
+    expect(DEFAULT_MAX_PDF_PAGES).toBe(20);
+    await expect(new Parser({ cacheDir: path.join(dir, "c2"), tessdataDir: dir }).parse(path.join(dir, "long.pdf"), "application/pdf")).resolves.toMatchObject({ pages: 6 });
   });
 });
