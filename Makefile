@@ -3,7 +3,7 @@ SHELL := /bin/bash
 N ?= 40
 SEEDS ?= 50
 
-.PHONY: qbo-auth qbo-contract qbo-live-demo qbo-cleanup init data check lint types test eval-check chaos chaos-full reproduce demo demo-export verify ui-e2e recovery-cases recovery-eval mcp
+.PHONY: qbo-auth qbo-contract qbo-live-demo qbo-cleanup init data check lint types test eval-check chaos chaos-full reproduce demo demo-export verify ui-e2e recovery-cases recovery-eval mcp trace-demo
 
 init:
 	npm ci
@@ -37,6 +37,8 @@ recovery-eval:   ## investigator eval, live via `claude -p` (<= 2 concurrent, ev
 	npx tsx eval/recovery_agent.ts --backend claude-cli --split dev
 	npx tsx eval/recovery_agent.ts --backend claude-cli --split holdout
 	npx tsx eval/recovery_agent.ts --backend claude-cli
+trace-demo:      ## OpenTelemetry GenAI trace of a short run -> results/traces/trace_demo.jsonl ($0, replay cache + emulator)
+	npx tsx scripts/trace_demo.ts
 mcp:             ## read-only MCP server over the recovery queue (stdio)
 	npx tsx services/posting/src/bin/mcp.ts
 chaos-full:      ## 300 seeds + 4 ablations x 100 seeds -> results/chaos.json

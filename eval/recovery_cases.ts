@@ -67,7 +67,7 @@ async function build(h: Harness, s: Scenario, v: number): Promise<Omit<RecoveryC
       const manual = h.emu.manualBill({ VendorRef: { value: SIM_VENDOR.qboVendorId }, DocNumber: f.invoiceNumber!, TxnDate: f.invoiceDate!, CurrencyRef: { value: "USD" }, Line: [{ Amount: amt, DetailType: "AccountBasedExpenseLineDetail", AccountBasedExpenseLineDetail: { AccountRef: { value: "7" } } }] });
       await h.svc.ingest({ fields: f, confidence: CONFIDENT });
       await drain(h, [worker1(h)], { maxMs: 5000 });
-      return { scenario: s, itemId: (await openItem(h, "ambiguous_remote"))!, label: { actions: s === "ambiguous_hand_keyed_same" ? ["close_not_posted"] : ["escalate"], billIds: [] }, groundTruth: { handKeyed: { id: manual.Id, amount: amt }, invoiceAmount: f.totalMinor! / 100 } };
+      return { scenario: s, itemId: (await openItem(h, "ambiguous_remote"))!, label: s === "ambiguous_hand_keyed_same" ? { actions: ["adopt", "close_not_posted"], billIds: [manual.Id] } : { actions: ["escalate"], billIds: [] }, groundTruth: { handKeyed: { id: manual.Id, amount: amt }, invoiceAmount: f.totalMinor! / 100 } };
     }
     case "ambiguous_two_ours": {
       await seed();
@@ -109,7 +109,7 @@ async function build(h: Harness, s: Scenario, v: number): Promise<Omit<RecoveryC
       await h.db.query("truncate invoices, approvals, po_line_reservations, outbox, post_attempts, postings, recovery_queue, audit_log restart identity cascade");
       await seedApproved(h, 1, n + 1);
       await drain(h, [h.worker()]);
-      return { scenario: s, itemId: (await openItem(h, "requestid_collision"))!, label: { actions: ["escalate"], billIds: [] }, groundTruth: { note: "QBO replays the cached response of a deleted Bill for the reused requestid; retrying repeats it" } };
+      return { scenario: s, itemId: (await openItem(h, "requestid_collision"))!, label: { actions: ["close_not_posted"], billIds: [] }, groundTruth: { note: "RUNBOOK: close_not_posted, then re-approve for a fresh requestid; QBO replays the cached response of a deleted Bill for the reused requestid; retrying repeats it" } };
     }
     case "remote_rejected": {
       await h.svc.upsertVendor({ vendorId: "V-GONE", name: "Gone Vendor Ltd", aliases: [], taxId: null, qboVendorId: "999", currency: "USD" });
@@ -117,7 +117,7 @@ async function build(h: Harness, s: Scenario, v: number): Promise<Omit<RecoveryC
       const f = { ...simInvoice(n), vendorName: "Gone Vendor Ltd", poNumber: "PO-GONE-1" };
       await h.svc.ingest({ fields: f, confidence: CONFIDENT });
       await drain(h, [h.worker()], { maxMs: 5000 });
-      return { scenario: s, itemId: (await openItem(h, "remote_rejected"))!, label: { actions: ["escalate"], billIds: [] }, groundTruth: { reason: "vendor 999 does not exist in the ledger" } };
+      return { scenario: s, itemId: (await openItem(h, "remote_rejected"))!, label: { actions: ["close_not_posted"], billIds: [] }, groundTruth: { runbook: "fix master data, close_not_posted, re-approve", reason: "vendor 999 does not exist in the ledger" } };
     }
     case "auth_restored":
     case "auth_still_broken": {

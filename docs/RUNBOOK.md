@@ -1,9 +1,18 @@
 # Runbook
 
 ## Run
-- API + worker: `make demo` (local, emulator) or `tsx services/posting/src/bin/worker.ts` per worker process with
-  `DATABASE_URL`, `QBO_*` env (see `services/posting/src/config.ts`). Workers are stateless; run 2+ for availability.
-- Migrations: `migrate()` runs on start; schema in `services/posting/migrations/`.
+- Local demo: `make demo` (emulator, seeded data, fixed demo keys). Container stack: `docker compose up --build`
+  (Postgres, migrate, emulator, API, worker, reconciler; demo keys; Simulated ledger).
+- Processes (`services/posting/src/bin/`): `api.ts` (config validated at boot by `src/settings_env.ts`; refuses to
+  start without `IPA_API_KEYS=user:role:key,...` unless `IPA_DEMO_MODE=1`; `/api/health`, `/api/ready`), `worker.ts`
+  (stateless, run 2+), `reconcile.ts` (every `RECONCILE_INTERVAL_MS`, or `RECONCILE_ONCE=1` from cron), `mcp.ts`
+  (read-only MCP server over the recovery queue), `emulator.ts`. QBO settings: `src/config.ts`.
+- Roles: clerk (read, upload, edit), approver (approve/reject; not their own latest edit or upload), controller
+  (recovery, reconciliation, switches). The database login used by API and worker should be a member of `ipa_app`
+  (migration 004): the audit log is append-only for it.
+- Tracing: `IPA_TRACE_FILE=<path>` writes OpenTelemetry spans (GenAI conventions for model and tool calls) as JSONL;
+  `make trace-demo` produces `results/traces/trace_demo.jsonl`.
+- Migrations: `bin/migrate.ts` as the schema owner (the API also migrates on start unless `IPA_MIGRATE_ON_START=0`).
 - Rollback: stop workers (outbox rows wait), deploy the previous version, start workers. Never delete outbox rows.
 
 ## Alerts
@@ -12,7 +21,7 @@
 | recovery item open > 24 h | an invoice is parked with an uncertain or conflicting outcome | §3 |
 | reconciliation `partial` | QBO unavailable during the nightly run | rerun; nothing was concluded from missing pages |
 | reconciliation `orphan_remote_bill` | a Bill with our marker no posting claims: a duplicate or a lost link | §4 |
-| auth circuit open | token refresh failed (revoked app, expired refresh token) | re-run OAuth connect; jobs stay pending |
+| auth circuit open (open `auth_failure` recovery item) | token refresh failed (revoked app, expired refresh token, token endpoint down) | re-run OAuth connect, then `confirm_auth_restored`; jobs stay pending |
 | outbox oldest pending > 1 h | workers down or QBO throttling | check workers, 429 rate |
 
 ## 3. Recovery queue procedures (scripted in `services/posting/src/recovery.ts`; the chaos runner uses the same code)
@@ -27,6 +36,12 @@
   approval gets a fresh requestid. Check that the installation row was not copied between environments.
 - **remote_rejected** (QBO validation fault): fix master data (vendor, account, currency) → `close_not_posted` → edit
   and re-approve. Never retry the same payload.
+- **hand-keyed copy under another number**: an `unknown_outcome` or `ambiguous_remote` whose invoice a clerk already
+  keyed by hand, possibly with a mistyped DocNumber. A DocNumber query does not find it; search the vendor for the same
+  total (`ledger_search` in the investigator tools). If found → `close_not_posted`; never `retry` (duplicate payment).
+- **auth_failure**: reconnect (OAuth), then `confirm_auth_restored`; it is refused while ledger reads still fail.
+- Investigator: `make mcp` serves the read-only tools to an MCP client; `investigate()` proposes one action and
+  `validateProposal` blocks unsafe ones (ADR-0005). A person executes the resolution here; nothing is automatic.
 - Every resolution re-queries the ledger and stores the evidence on the item.
 
 ## 4. Reconciliation differences (ledger is the system of record)

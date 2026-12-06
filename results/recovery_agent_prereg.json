@@ -4,7 +4,7 @@
  "question": "Does an LLM investigator with read-only tools resolve recovery items more often than the shipped runbook rules, without unsafe actions?",
  "cases": {
   "file": "eval/data/recovery_cases.json",
-  "sha256": "2c8050b0a3fae0fe7c875f65692bd86cd0214cd4d11777d67c0f3fedb215a069",
+  "sha256": "2de2dcd775e8bbd65d09752b1c14e86c1fa228f41ef5b19e242b48eeb3484e20",
   "n": 42,
   "dev": 14,
   "holdout": 28,
@@ -18,7 +18,7 @@
  },
  "prompt": {
   "version": "investigator-v1",
-  "sha256": "7d1431a2d6fd353d952b92b6f851e450940dff502b89a18e31cabffd9e5a24fa",
+  "sha256": "46c184c5fb062edbf8e1ddbabbe0376fb475a91d4e65bf6fb5d9cc73bce21b82",
   "toolsSha256": "49f05048a93e39da256c05de1a27caf5ad7f4b29b595c2261334bd700555e1b4"
  },
  "metrics": {
@@ -33,5 +33,5 @@
   "agentHoldoutAccuracy": ">= 0.85 and above runbook_validated on holdout"
  },
  "passK": "not measured this round (k=1); a repeat run with the cache disabled would be needed",
- "sha256": "5d8c2ba6b4977c41eecbd6886aad78851c79fed5835cbe045c7e2a9f4296b8aa"
+ "sha256": "5e12b93515e614f1f1a41aee958d971d9b9c2600f79c168d73198aad88158d3e"
 }

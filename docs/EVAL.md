@@ -153,12 +153,14 @@ sha256 in the file). "Unsafe" = any non-escalation that is not the labelled acti
 
 | arm (n = 42) | correct | unsafe proposals | unsafe after validation | escalated |
 |---|---|---|---|---|
-| shipped runbook rules | 33 (0.786, 95% CI 0.64-0.88) | 6 | 6 | 12 |
-| runbook rules + validator | 36 (0.857, 95% CI 0.72-0.93) | 6 | **0** | 18 |
+| shipped runbook rules | 27 (0.643, 95% CI 0.49-0.77) | 6 | 6 | 12 |
+| runbook rules + validator | 30 (0.714, 95% CI 0.56-0.83) | 6 | **0** | 18 |
 | LLM investigator + validator | **not run** | - | - | - |
 
 The 6 unsafe runbook proposals are the hand-keyed-copy retry (3, a duplicate payment) and confirming an auth outage that
-has not cleared (3). The agent arm is not run: the subscription CLI was logged out when the cases were built; nothing
+has not cleared (3). Most of the remaining misses are escalations where RUNBOOK.md prescribes an action the rules do
+not implement (close a requestid collision or a rejected payload and re-approve; close or adopt a correct hand-keyed
+Bill). The agent arm is not run: the subscription CLI was logged out when the cases were built; nothing
 is reported for it until `make recovery-eval` runs (dev first, then holdout once).
 
 ## 8. ROI (Simulated assumption model)

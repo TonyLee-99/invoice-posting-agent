@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",
-    "@ipa/domain": "*"
+    "@ipa/domain": "*",
+    "@opentelemetry/api": "^1.9.0"
   }
 }

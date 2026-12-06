@@ -30,7 +30,7 @@ cleared.
 - An agent framework: the loop is ~100 lines, stateless per call (the `claude -p` backend), and fully traced.
 
 ## Consequences
-- The validator alone removes the unsafe runbook proposals (6 -> 0) and raises runbook accuracy from 33/42 to 36/42 by
-  turning wrong actions into escalations. Any agent result must be read against that deterministic baseline.
+- The validator alone removes the unsafe runbook proposals (6 -> 0) and raises runbook accuracy from 27/42 to 30/42 by
+  turning wrong actions into escalations (escalations count as safe, not correct). Any agent result must be read against that deterministic baseline.
 - The agent arm has not been run yet: the subscription CLI used for $0 runs was logged out when this was built.
   Next command once logged in: `make recovery-eval` (dev split, then holdout once, then the combined file).

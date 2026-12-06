@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { trace as otel } from "@opentelemetry/api";
 import type { Bill, CreateResult, QboClient } from "@ipa/qbo";
 import { QboAuthError, QboUnavailableError } from "@ipa/qbo";
 import { toMinor } from "@ipa/domain";
@@ -93,7 +94,22 @@ export class OutboxWorker {
     if (Date.now() < this.authCircuitOpenUntil) return [];
     const jobs = await this.claim();
     const out: JobOutcome[] = [];
-    for (const j of jobs) out.push(await this.process(j));
+    const tracer = otel.getTracer("ipa.worker");
+    for (const j of jobs) {
+      out.push(await tracer.startActiveSpan("post_bill", { attributes: { "ipa.job_id": j.id, "ipa.invoice_id": j.invoice_id, "ipa.worker": this.id, "ipa.claim_gen": j.claim_gen } }, async (span) => {
+        try {
+          const r = await this.process(j);
+          span.setAttribute("ipa.outcome", r.result);
+          return r;
+        } catch (e) {
+          span.recordException(e as Error);
+          span.setStatus({ code: 2, message: (e as Error).message.slice(0, 200) });
+          throw e;
+        } finally {
+          span.end();
+        }
+      }));
+    }
     return out;
   }
 

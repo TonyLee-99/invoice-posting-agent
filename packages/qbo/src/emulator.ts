@@ -40,6 +40,8 @@ export interface FaultRule {
 
 export interface EmulatorOptions {
   port?: number;
+  /** Interface to listen on (default 127.0.0.1; 0.0.0.0 inside a container). */
+  host?: string;
   realmId?: string;
   clientId?: string;
   clientSecret?: string;
@@ -134,7 +136,7 @@ export class QboEmulator {
         if (!res.headersSent) this.send(res, 500, fault("InternalError", String(e), "-1"));
       });
     });
-    await new Promise<void>((r) => this.server!.listen(this.opts.port ?? 0, "127.0.0.1", r));
+    await new Promise<void>((r) => this.server!.listen(this.opts.port ?? 0, this.opts.host ?? "127.0.0.1", r));
     const port = (this.server.address() as AddressInfo).port;
     this.url = `http://127.0.0.1:${port}`;
     return this.url;

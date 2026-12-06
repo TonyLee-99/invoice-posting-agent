@@ -2,7 +2,7 @@
 // "no auth, actor taken from the request body, CORS *".
 import { afterEach, describe, expect, it } from "vitest";
 import type { Harness } from "../src/index.ts";
-import { CONFIDENT, DEMO_KEYS, buildApi, createHarness, demoKeys, parseApiKeys, simInvoice } from "../src/index.ts";
+import { CONFIDENT, DEMO_KEYS, buildApi, createHarness, demoKeys, loadApiEnv, parseApiKeys, simInvoice } from "../src/index.ts";
 
 let h: Harness;
 let open = false;
@@ -117,4 +117,23 @@ describe("CORS and validation", () => {
     expect(r.statusCode).toBe(500);
     expect(r.json()).toEqual({ error: "internal error" });
   });
+});
+
+describe("API process configuration", () => {
+  const base = { DATABASE_URL: "postgres://localhost/x" };
+  it("refuses to start without API keys unless demo mode is on", () => {
+    expect(() => loadApiEnv(base)).toThrow(/IPA_API_KEYS: required unless IPA_DEMO_MODE=1/);
+    expect(loadApiEnv({ ...base, IPA_DEMO_MODE: "1" }).keys.size).toBe(3);
+    expect(() => loadApiEnv({ ...base, IPA_API_KEYS: `ana:clerk:${DEMO_KEYS.clerk}` })).toThrow(/demo key/);
+    expect(() => loadApiEnv({ ...base, IPA_API_KEYS: "ana:clerk:0123456789abcdef0123456789", IPA_CORS_ORIGINS: "http://ok:3000,not-an-origin" })).toThrow(/not an origin/);
+    expect(() => loadApiEnv({ DATABASE_URL: "mysql://x", IPA_DEMO_MODE: "1" })).toThrow(/DATABASE_URL/);
+  });
+  it("the real entry point exits with status 2 and a message when keys are missing", async () => {
+    const { spawnSync } = await import("node:child_process");
+    const path = await import("node:path");
+    const root = path.resolve(import.meta.dirname, "../../..");
+    const r = spawnSync(path.join(root, "node_modules/.bin/tsx"), [path.join(root, "services/posting/src/bin/api.ts")], { env: { PATH: process.env.PATH, DATABASE_URL: "postgres://localhost/none" }, encoding: "utf8", timeout: 60_000 });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain("IPA_API_KEYS");
+  }, 70_000);
 });

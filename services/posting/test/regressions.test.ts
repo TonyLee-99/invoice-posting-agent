@@ -202,3 +202,22 @@ describe("attempts and leases", () => {
     expect((await h.db.query("select count(*)::int as n from outbox where status = 'pending'")).rows[0].n).toBe(4);
   });
 });
+
+describe("least-privilege application role", () => {
+  it("ipa_app can write invoices and append audit rows but cannot rewrite or delete the audit trail", async () => {
+    h = await createHarness();
+    await seedApproved(h, 1);
+    const c = await h.db.connect();
+    try {
+      await c.query("set role ipa_app");
+      await c.query("insert into audit_log (actor, action) values ('t', 'probe')");
+      await expect(c.query("update audit_log set actor = 'x'")).rejects.toThrow(/permission denied/);
+      await expect(c.query("delete from audit_log")).rejects.toThrow(/permission denied/);
+      await expect(c.query("delete from schema_migrations")).rejects.toThrow(/permission denied/);
+      await c.query("update settings set value = 'false'::jsonb, updated_by = 't' where key = 'posting_paused'");
+    } finally {
+      await c.query("reset role");
+      c.release();
+    }
+  });
+});

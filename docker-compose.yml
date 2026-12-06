@@ -1,0 +1,87 @@
+# Local stack in demo mode against the QBO emulator (Simulated ledger; no Intuit account involved).
+#   docker compose up --build   then   curl localhost:4000/api/ready
+# The API and worker connect as ipa_api, a login role with only the ipa_app grants (audit_log append-only);
+# migrations run once as the owner.
+x-app: &app
+  build: .
+  image: invoice-posting-agent:local
+  environment: &env
+    DATABASE_URL: postgres://ipa_api:${IPA_API_DB_PASSWORD:-ipa_api_local}@db:5432/ipa
+    QBO_API_BASE: http://emulator:4010
+    QBO_TOKEN_URL: http://emulator:4010/oauth2/v1/tokens/bearer
+    QBO_AUTHORIZE_URL: http://emulator:4010/connect/oauth2
+    QBO_REALM_ID: "9341450000000001"
+    QBO_CLIENT_ID: emulator-client
+    QBO_CLIENT_SECRET: emulator-secret
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    emulator: { condition: service_healthy }
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ipa
+      POSTGRES_USER: ipa_owner
+      POSTGRES_PASSWORD: ${IPA_OWNER_DB_PASSWORD:-ipa_owner_local}
+      IPA_API_DB_PASSWORD: ${IPA_API_DB_PASSWORD:-ipa_api_local}
+    volumes:
+      - ./deploy/db-init.sh:/docker-entrypoint-initdb.d/10-app-login.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ipa_owner -d ipa"]
+      interval: 3s
+      retries: 20
+
+  migrate:
+    build: .
+    image: invoice-posting-agent:local
+    command: ["npx", "tsx", "services/posting/src/bin/migrate.ts"]
+    environment:
+      DATABASE_URL: postgres://ipa_owner:${IPA_OWNER_DB_PASSWORD:-ipa_owner_local}@db:5432/ipa
+      IPA_APP_LOGIN: ipa_api
+    depends_on:
+      db: { condition: service_healthy }
+
+  emulator:
+    image: invoice-posting-agent:local
+    command: ["npx", "tsx", "services/posting/src/bin/emulator.ts"]
+    environment:
+      DATABASE_URL: postgres://ipa_owner:${IPA_OWNER_DB_PASSWORD:-ipa_owner_local}@db:5432/ipa
+      EMU_HOST: 0.0.0.0
+      EMU_PORT: "4010"
+      QBO_REALM_ID: "9341450000000001"
+      QBO_CLIENT_ID: emulator-client
+      QBO_CLIENT_SECRET: emulator-secret
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:4010/').then(()=>process.exit(0),()=>process.exit(1))\""]
+      interval: 3s
+      retries: 20
+
+  api:
+    <<: *app
+    environment:
+      <<: *env
+      HOST: 0.0.0.0
+      PORT: "4000"
+      IPA_DEMO_MODE: "1"
+      IPA_MIGRATE_ON_START: "0"
+      IPA_CORS_ORIGINS: http://localhost:3000
+      IPA_TRACE_FILE: /tmp/traces.jsonl
+    ports: ["4000:4000"]
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:4000/api/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))\""]
+      interval: 5s
+      retries: 20
+
+  worker:
+    <<: *app
+    command: ["npx", "tsx", "services/posting/src/bin/worker.ts"]
+
+  reconciler:
+    <<: *app
+    command: ["npx", "tsx", "services/posting/src/bin/reconcile.ts"]
+    environment:
+      <<: *env
+      RECONCILE_INTERVAL_MS: "3600000"

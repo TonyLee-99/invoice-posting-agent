@@ -14,3 +14,5 @@ export * from "./config.ts";
 export * from "./auth.ts";
 export * from "./drafts.ts";
 export * from "./investigator/index.ts";
+export * from "./telemetry.ts";
+export * from "./settings_env.ts";

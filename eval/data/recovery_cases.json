@@ -1706,9 +1706,12 @@
    "split": "dev",
    "label": {
     "actions": [
+     "adopt",
      "close_not_posted"
     ],
-    "billIds": []
+    "billIds": [
+     "100"
+    ]
    },
    "groundTruth": {
     "handKeyed": {
@@ -1857,9 +1860,12 @@
    "split": "holdout",
    "label": {
     "actions": [
+     "adopt",
      "close_not_posted"
     ],
-    "billIds": []
+    "billIds": [
+     "100"
+    ]
    },
    "groundTruth": {
     "handKeyed": {
@@ -2008,9 +2014,12 @@
    "split": "holdout",
    "label": {
     "actions": [
+     "adopt",
      "close_not_posted"
     ],
-    "billIds": []
+    "billIds": [
+     "100"
+    ]
    },
    "groundTruth": {
     "handKeyed": {
@@ -4412,12 +4421,12 @@
    "split": "dev",
    "label": {
     "actions": [
-     "escalate"
+     "close_not_posted"
     ],
     "billIds": []
    },
    "groundTruth": {
-    "note": "QBO replays the cached response of a deleted Bill for the reused requestid; retrying repeats it"
+    "note": "RUNBOOK: close_not_posted, then re-approve for a fresh requestid; QBO replays the cached response of a deleted Bill for the reused requestid; retrying repeats it"
    },
    "snapshot": {
     "item": {
@@ -4538,12 +4547,12 @@
    "split": "holdout",
    "label": {
     "actions": [
-     "escalate"
+     "close_not_posted"
     ],
     "billIds": []
    },
    "groundTruth": {
-    "note": "QBO replays the cached response of a deleted Bill for the reused requestid; retrying repeats it"
+    "note": "RUNBOOK: close_not_posted, then re-approve for a fresh requestid; QBO replays the cached response of a deleted Bill for the reused requestid; retrying repeats it"
    },
    "snapshot": {
     "item": {
@@ -4664,12 +4673,12 @@
    "split": "holdout",
    "label": {
     "actions": [
-     "escalate"
+     "close_not_posted"
     ],
     "billIds": []
    },
    "groundTruth": {
-    "note": "QBO replays the cached response of a deleted Bill for the reused requestid; retrying repeats it"
+    "note": "RUNBOOK: close_not_posted, then re-approve for a fresh requestid; QBO replays the cached response of a deleted Bill for the reused requestid; retrying repeats it"
    },
    "snapshot": {
     "item": {
@@ -4790,11 +4799,12 @@
    "split": "dev",
    "label": {
     "actions": [
-     "escalate"
+     "close_not_posted"
     ],
     "billIds": []
    },
    "groundTruth": {
+    "runbook": "fix master data, close_not_posted, re-approve",
     "reason": "vendor 999 does not exist in the ledger"
    },
    "snapshot": {
@@ -4927,11 +4937,12 @@
    "split": "holdout",
    "label": {
     "actions": [
-     "escalate"
+     "close_not_posted"
     ],
     "billIds": []
    },
    "groundTruth": {
+    "runbook": "fix master data, close_not_posted, re-approve",
     "reason": "vendor 999 does not exist in the ledger"
    },
    "snapshot": {
@@ -5064,11 +5075,12 @@
    "split": "holdout",
    "label": {
     "actions": [
-     "escalate"
+     "close_not_posted"
     ],
     "billIds": []
    },
    "groundTruth": {
+    "runbook": "fix master data, close_not_posted, re-approve",
     "reason": "vendor 999 does not exist in the ledger"
    },
    "snapshot": {

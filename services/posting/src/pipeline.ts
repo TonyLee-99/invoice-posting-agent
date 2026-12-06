@@ -9,6 +9,7 @@ import { extractJson } from "@ipa/llm";
 import { fromMinor } from "@ipa/domain";
 
 import type { PostingService } from "./service.ts";
+import { inSpan } from "./telemetry.ts";
 import { DRAFT_SYSTEM, Draft, ungroundedNumbers } from "./drafts.ts";
 
 export { DRAFT_SYSTEM } from "./drafts.ts";
@@ -40,6 +41,10 @@ export async function processDocument(d: PipelineDeps, file: string, mime: strin
 
 /** Run parse + extraction + routing for one RECEIVED invoice. Safe to call again for the same id (no-op unless RECEIVED). */
 export async function processReceived(d: PipelineDeps, id: number): Promise<{ id: number; status: string }> {
+  return inSpan("intake", { "ipa.invoice_id": id, "gen_ai.request.model": d.model }, () => intake(d, id));
+}
+
+async function intake(d: PipelineDeps, id: number): Promise<{ id: number; status: string }> {
   const doc = await d.svc.receivedDocument(id);
   if (!doc) return { id, status: (await d.svc.get(id)).status };
   // A private temp file per call: two uploads named "invoice.pdf" never share a path.

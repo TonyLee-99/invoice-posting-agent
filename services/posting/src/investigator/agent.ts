@@ -1,3 +1,4 @@
+import { trace as otel } from "@opentelemetry/api";
 import type { LLMClient } from "@ipa/llm";
 import { extractJson } from "@ipa/llm";
 import { z } from "zod";
@@ -24,7 +25,9 @@ Facts about the system:
 Actions (choose exactly one):
 - adopt (billId): the Bill is this job's (marker matches, same content) and the invoice has no posting yet.
 - retry: nothing for this invoice exists in the ledger under any number; posting again is safe.
-- close_not_posted: this integration must not post it (e.g. the invoice is already in the ledger as a hand-keyed Bill).
+- close_not_posted: this integration must not post this approval: the invoice is already in the ledger as a hand-keyed
+  Bill, or the request cannot succeed as sent (requestid collision, payload rejected by QBO); a person then fixes the
+  data and re-approves, which creates a new request.
 - void_duplicate (billId): an extra Bill created by this integration for an invoice that is already recorded.
 - accept_ledger: a person edited the posted Bill in QBO; take the ledger's values.
 - acknowledge_deleted: the posted Bill was deleted in QBO.
@@ -76,7 +79,20 @@ export interface Investigation {
  */
 export async function investigate(src: InvestigationSource, llm: LLMClient, opts: { model?: string; maxSteps?: number } = {}): Promise<Investigation> {
   const model = opts.model ?? "claude-sonnet-5-5";
-  const maxSteps = opts.maxSteps ?? 8;
+  const tracer = otel.getTracer("ipa.investigator");
+  return tracer.startActiveSpan("invoke_agent recovery-investigator", { attributes: { "gen_ai.operation.name": "invoke_agent", "gen_ai.agent.name": "recovery-investigator", "gen_ai.request.model": model, "ipa.prompt_version": INVESTIGATOR_PROMPT_VERSION } }, async (span) => {
+    try {
+      const r = await loop(src, llm, model, opts.maxSteps ?? 8);
+      span.setAttributes({ "ipa.item.kind": (await src.item()).kind, "ipa.proposal.action": r.proposal.action, "ipa.proposal.raw_action": r.raw?.action ?? "none", "ipa.validation.ok": r.validation.ok, "ipa.steps": r.steps, "ipa.cost_usd": r.costUsd });
+      return r;
+    } finally {
+      span.end();
+    }
+  });
+}
+
+async function loop(src: InvestigationSource, llm: LLMClient, model: string, maxSteps: number): Promise<Investigation> {
+  const tracer = otel.getTracer("ipa.investigator");
   const item = await src.item();
   const transcript: string[] = [`Recovery item: ${JSON.stringify(item)}`];
   const trace: TraceStep[] = [];
@@ -99,7 +115,14 @@ export async function investigate(src: InvestigationSource, llm: LLMClient, opts
     }
     transcript.push(`Assistant: ${JSON.stringify(parsed)}`);
     if ("tool" in parsed) {
-      const result = await runTool(src, parsed.tool, parsed.args ?? {});
+      const tool = parsed.tool;
+      const result = await tracer.startActiveSpan(`execute_tool ${tool}`, { attributes: { "gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": tool, "gen_ai.tool.type": "function" } }, async (s) => {
+        try {
+          return await runTool(src, tool, parsed.args ?? {});
+        } finally {
+          s.end();
+        }
+      });
       const text = JSON.stringify(result);
       trace.push({ ...base, kind: "tool", tool: parsed.tool, args: parsed.args ?? {}, result });
       transcript.push(`Tool ${parsed.tool} result: ${text.length > 6000 ? text.slice(0, 6000) + "...(truncated)" : text}`);
