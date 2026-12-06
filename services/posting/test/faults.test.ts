@@ -2,7 +2,7 @@
 // invariants against the emulator's append-only creation log and the test's own obligation list.
 import { afterEach, describe, expect, it } from "vitest";
 import type { CrashPoint, Harness, OutboxWorker, WorkerHooks } from "../src/index.ts";
-import { CONFIDENT, SimulatedCrash, checkInvariants, createHarness, drain, reconcile, seedApproved, simInvoice } from "../src/index.ts";
+import { ALL_DEFENSES, CONFIDENT, SimulatedCrash, checkInvariants, createHarness, drain, reconcile, seedApproved, simInvoice } from "../src/index.ts";
 
 let h: Harness;
 afterEach(async () => {
@@ -327,5 +327,43 @@ describe("fencing and adoption safety", () => {
     const rec = (await h.db.query("select kind, detail from recovery_queue where invoice_id = $1", [r.id])).rows[0];
     expect(rec.kind).toBe("ambiguous_remote");
     expect(rec.detail.candidates[0].ours).toBe(false);
+  });
+});
+
+describe("lease safety does not cover the complete authenticated request", () => {
+  // The client-side sequence (slow refreshes, 401, retry) is tested against a fixed deadline in packages/qbo; here: the
+  // worker hands the client its own lease end, and a "not_sent" answer releases the job for a clean takeover.
+  it("the worker passes its lease end as the request deadline; not_sent releases the job and a takeover posts it once", async () => {
+    h = await createHarness();
+    const { obligations } = await seedApproved(h, 1);
+    const w = h.worker();
+    const seen: (number | undefined)[] = [];
+    const qbo = (w as unknown as { qbo: { createBill: (...a: unknown[]) => Promise<unknown> } }).qbo;
+    qbo.createBill = async (_b, _r, o) => (seen.push((o as { deadline?: number }).deadline), { kind: "not_sent", reason: "retry after 401 not sent: 40 ms left", httpStatus: 401 });
+    const [job] = await w.claim();
+    const leaseUntil = new Date(job!.lease_until).getTime();
+    expect((await w.process(job!)).result).toBe("released");
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!).toBeLessThanOrEqual(leaseUntil);
+    expect(seen[0]!).toBeGreaterThan(leaseUntil - 200);
+    const att = (await h.db.query("select outcome, error from post_attempts order by id")).rows.at(-1);
+    expect(att).toMatchObject({ outcome: "released", error: "retry after 401 not sent: 40 ms left" });
+    expect((await h.db.query("select count(*)::int as n from recovery_queue")).rows[0].n).toBe(0); // not an unknown outcome
+    await drain(h, [h.worker()], { maxMs: 5000 });
+    expect(creations()).toBe(1);
+    await expectClean(obligations);
+  });
+
+  it("with the lease guard off (ablation) the worker sends no deadline", async () => {
+    h = await createHarness();
+    await seedApproved(h, 1);
+    const w = h.worker({ defenses: { ...ALL_DEFENSES, leaseGuard: false } });
+    const qbo = (w as unknown as { qbo: { createBill: (...a: unknown[]) => Promise<unknown> } }).qbo;
+    const real = qbo.createBill.bind(qbo);
+    const seen: unknown[] = [];
+    qbo.createBill = async (b, r, o) => (seen.push((o as { deadline?: number }).deadline), real(b, r, o));
+    const [job] = await w.claim();
+    await w.process(job!);
+    expect(seen).toEqual([undefined]);
   });
 });

@@ -65,7 +65,12 @@ export type CreateResult =
   /** Permanent: validation or business-rule fault. Not retried. */
   | { kind: "rejected"; httpStatus: number; fault: QboFault | null }
   /** Auth could not be recovered by one refresh. Systemic, not per-invoice. */
-  | { kind: "auth_failed"; httpStatus: number; detail: string };
+  | { kind: "auth_failed"; httpStatus: number; detail: string }
+  /**
+   * Nothing reached the Accounting API (or only a request it answered 401): a request could no longer finish before
+   * the caller's deadline, so it was not sent. Safe to retry; never an unknown outcome.
+   */
+  | { kind: "not_sent"; reason: string; httpStatus: number | null };
 
 export class QboUnavailableError extends Error {
   constructor(message: string, public readonly httpStatus: number | null) {

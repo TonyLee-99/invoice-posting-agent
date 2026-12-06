@@ -134,9 +134,11 @@ Emulator differences and every QBO assumption with its source: `docs/QBO_SEMANTI
   documents; a new upload is stored and goes to review as `extraction_failed` until a live backend is configured.
 - The MCP server is stdio-only with no authentication of its own; it connects as the `ipa_readonly` database role and
   limits local reads to the named recovery item, but ledger reads are realm-wide.
-- The worker's lease guard keeps a margin of two request timeouts; a token refresh plus a 401 retry can take up to four,
-  so on that path a slow request can still outlive the lease (query-first and the stable requestid then prevent a
-  duplicate in every injected scenario, but the "a stale worker never sends" invariant does not strictly hold).
+- The lease end is the deadline for the whole authenticated write: an Accounting API request (first try or retry after
+  401) is sent only if its full timeout ends before the lease does, otherwise the job is released untouched. What is
+  left: a request that has started cannot be recalled, so if QBO commits it after the client timed out, a takeover
+  can find that Bill only by query-first and the stable requestid; and the bound uses the database clock at the
+  guard plus the app clock after it, so it assumes the app clock does not jump between the guard and the send.
 - Credit notes, payments and tax codes are out of scope. The duplicate check needs a resolved vendor, so a second
   copy held for an unknown vendor is not marked as a duplicate (6 of 148 constructed re-sends).
 

@@ -172,3 +172,39 @@ describe("FileTokenStore stale lock", () => {
     expect(staleLock(lock)).toBe(false);
   });
 });
+
+describe("lease safety does not cover the complete authenticated request", () => {
+  // Request timeout 150 ms. Token near expiry -> pre-emptive refresh (130 ms) -> request answered 401 -> refresh (130 ms).
+  async function slowAuth() {
+    const s = await setup({}, 150);
+    const cur = (await s.store.load())!;
+    await s.store.swap({ ...cur.tokens, accessExpiresAt: Date.now() + 5_000 }, cur.version);
+    s.emu.setFaults([{ op: "token", effect: "latency", latencyMs: 130, times: 2 }, { op: "create", effect: "expire_token", times: 1 }]);
+    return s;
+  }
+
+  it("the retry after 401 is not sent when it could outlive the deadline", async () => {
+    const { emu, client } = await slowAuth();
+    const deadline = Date.now() + 400; // enough to start the first request (~270 ms left), not the retry (~140 ms)
+    const r = await client.createBill(bill("L8a"), "l8a", { deadline });
+    expect(r).toMatchObject({ kind: "not_sent", httpStatus: 401 });
+    expect((r as { reason: string }).reason).toMatch(/retry after 401 not sent/);
+    expect(Date.now()).toBeLessThanOrEqual(deadline);
+    expect(emu.creations()).toHaveLength(0);
+    expect(client.refreshCount.n).toBe(2);
+  });
+
+  it("a slow pre-emptive refresh alone can use up the deadline: nothing reaches the Accounting API", async () => {
+    const { emu, client } = await slowAuth();
+    const r = await client.createBill(bill("L8b"), "l8b", { deadline: Date.now() + 200 });
+    expect(r).toMatchObject({ kind: "not_sent", httpStatus: null });
+    expect(emu.faultLog.filter((f) => f.op === "create")).toHaveLength(0); // the 401 rule was never consumed
+    expect(emu.creations()).toHaveLength(0);
+  });
+
+  it("without a deadline the same sequence completes (refresh, 401, refresh, retry)", async () => {
+    const { emu, client } = await slowAuth();
+    expect((await client.createBill(bill("L8c"), "l8c")).kind).toBe("created");
+    expect(emu.creations()).toHaveLength(1);
+  });
+});

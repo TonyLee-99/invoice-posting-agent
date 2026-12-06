@@ -55,6 +55,12 @@ export class InMemoryTokenStore implements TokenStore {
 }
 
 class HttpTimeout extends Error {}
+/** The next request could not finish before the deadline, so it was not sent. */
+class DeadlineBeforeSend extends Error {
+  constructor(message: string, readonly after401: boolean) {
+    super(message);
+  }
+}
 
 export class QboClient {
   readonly refreshCount = { n: 0 };
@@ -126,15 +132,16 @@ export class QboClient {
    * Create a Bill. `requestId` must be the same on every retry of the same logical write (Intuit returns the
    * original response for a repeated requestid). Never throws for remote outcomes; classifies them instead.
    */
-  async createBill(bill: BillCreate | string, requestId: string): Promise<CreateResult> {
+  async createBill(bill: BillCreate | string, requestId: string, opts: { deadline?: number } = {}): Promise<CreateResult> {
     if (requestId.length > 50) throw new Error("requestid must be <= 50 characters");
     const path = `/v3/company/${this.cfg.realmId}/bill?requestid=${encodeURIComponent(requestId)}&minorversion=${this.minor()}`;
     const body = typeof bill === "string" ? bill : JSON.stringify(bill);
     let res: Response;
     let text: string;
     try {
-      ({ res, text } = await this.authed(path, { method: "POST", body, headers: { "content-type": "application/json" } }));
+      ({ res, text } = await this.authed(path, { method: "POST", body, headers: { "content-type": "application/json" } }, opts.deadline));
     } catch (e) {
+      if (e instanceof DeadlineBeforeSend) return { kind: "not_sent", reason: e.message, httpStatus: e.after401 ? 401 : null };
       if (e instanceof AuthFailed) return { kind: "auth_failed", httpStatus: 401, detail: e.message };
       // Timeout or connection error: the request may have been committed.
       return { kind: "unknown", reason: e instanceof HttpTimeout ? "timeout" : `network: ${(e as Error).message}`, httpStatus: null };
@@ -222,8 +229,13 @@ export class QboClient {
     return this.cfg.minorVersion ?? INTUIT.minorVersion;
   }
 
-  /** Authenticated request; on 401 refresh once and retry the identical request. */
-  private async authed(path: string, init: RequestInit): Promise<{ res: Response; text: string }> {
+  /**
+   * Authenticated request; on 401 refresh once and retry the identical request. With a `deadline` (epoch ms), the
+   * whole sequence (pre-emptive refresh, refresh-lock wait, request, refresh after 401, retry) stays inside it: each
+   * Accounting API request is sent only if its full timeout still ends before the deadline, so no request can still be
+   * in flight when the deadline passes. A refresh may run late; it touches only the token endpoint.
+   */
+  private async authed(path: string, init: RequestInit, deadline?: number): Promise<{ res: Response; text: string }> {
     const stored = await this.tokens.load();
     if (!stored) throw new AuthFailed("no tokens stored");
     let token = stored.tokens.accessToken;
@@ -231,6 +243,11 @@ export class QboClient {
     // the pre-emptive path too, not an unknown write outcome; nothing was sent to the Accounting API.
     if (stored.tokens.accessExpiresAt < Date.now() + 30_000) token = (await this.refreshOrAuthFailed(token)).accessToken;
     for (let attempt = 0; attempt < 2; attempt++) {
+      if (deadline !== undefined) {
+        const left = deadline - Date.now();
+        const need = this.cfg.timeoutMs ?? 15_000;
+        if (left < need) throw new DeadlineBeforeSend(`${attempt === 0 ? "request" : "retry after 401"} not sent: ${Math.max(0, Math.round(left))} ms left before the deadline, a request may take ${need} ms`, attempt === 1);
+      }
       const res = await this.fetchWithTimeout(this.cfg.apiBaseUrl + path, {
         ...init,
         headers: { ...(init.headers as Record<string, string> | undefined), authorization: `Bearer ${token}`, accept: "application/json" },

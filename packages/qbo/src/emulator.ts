@@ -435,8 +435,9 @@ export class QboEmulator {
     res.end();
   }
 
-  private token(req: http.IncomingMessage, body: string, res: http.ServerResponse): void {
+  private async token(req: http.IncomingMessage, body: string, res: http.ServerResponse): Promise<void> {
     const rule = this.pickFault("token");
+    if (rule?.effect === "latency") await sleep(rule.latencyMs ?? 200);
     if (rule?.effect === "error500_before") return this.send(res, 500, { error: "server_error" });
     const basic = (req.headers.authorization ?? "").replace(/^Basic /, "");
     const [cid, secret] = Buffer.from(basic, "base64").toString().split(":");

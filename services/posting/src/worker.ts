@@ -220,6 +220,7 @@ export class OutboxWorker {
     await this.o.hooks.at?.("before_remote_write", { jobId: job.id, workerId: this.id });
     // Time left on *this worker's* lease, computed by the database clock (the one that set lease_until), so app/DB
     // clock skew cannot eat the margin.
+    const t0 = Date.now(); // before the DB clock reads remaining_ms, so t0 + remaining_ms never overstates the lease
     const cur = (await this.db.query("select claim_gen, status, extract(epoch from ($2::timestamptz - now())) * 1000 as remaining_ms from outbox where id = $1", [job.id, job.lease_until])).rows[0];
     if (this.o.defenses.leaseGuard && Number(cur.remaining_ms) < this.o.requestTimeoutMs * 2) {
       return this.release(job, attemptId, "lease too short to send safely");
@@ -227,7 +228,10 @@ export class OutboxWorker {
     if (this.o.defenses.fencing) {
       if (cur.claim_gen !== job.claim_gen || cur.status !== "in_flight") return { jobId: job.id, result: "fenced" };
     }
-    const result: CreateResult = await this.qbo.createBill(job.payload, requestId);
+    // The lease guard also bounds the whole authenticated request: token refreshes and a retry after 401 included,
+    // no Accounting API request is sent that could still be running when this worker's lease ends.
+    const deadline = this.o.defenses.leaseGuard ? t0 + Number(cur.remaining_ms) : undefined;
+    const result: CreateResult = await this.qbo.createBill(job.payload, requestId, { deadline });
     await this.o.hooks.at?.("after_remote_write", { jobId: job.id, workerId: this.id });
     switch (result.kind) {
       case "created":
@@ -245,6 +249,8 @@ export class OutboxWorker {
         // Systemic: pause this worker and keep the job pending. It is not this invoice's fault.
         await this.openAuthCircuit(result.detail);
         return this.retryLater(job, attemptId, "auth_failed", 401, result.detail, this.o.backoffMaxMs);
+      case "not_sent":
+        return this.release(job, attemptId, result.reason);
       case "rejected":
         return this.toRecovery(job, attemptId, "remote_rejected", "rejected", { httpStatus: result.httpStatus, fault: result.fault }, result.httpStatus);
     }
