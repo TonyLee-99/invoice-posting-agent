@@ -96,6 +96,7 @@ Without credentials each target prints `SKIP` and exits 0; the same scripts are 
 | Drafted vendor emails with only grounded numbers | **9 / 9** (1 not re-run; first run 4/10, fixed: INC-6); ungrounded drafts are withheld at runtime | — | `results/drafts.json` |
 | End to end on extracted fields (threshold 0.9) | **23/40** match the expected outcome; clean invoices auto-approved **8/24** (16 held for a person) | — | `results/routing.json` |
 | LLM cost / latency per invoice | **$0.0012**, p50 9.3 s (mostly `claude -p` process start) | — | `results/cost.json` |
+| Same invoice received twice (148 **Simulated** second arrivals: same file, re-scan, reformatted or mistyped number) | **130/148** flagged; **0** auto-approved; next-invoice controls held as duplicates **0/37** | the 18 misses were held or rejected for another reason (credit note, unknown vendor) | `results/duplicates.json` |
 | Recovery decisions on 42 frozen **Simulated** recovery items (14 scenarios; labels and metrics pre-registered) | runbook rules + deterministic gate: **30/42** correct, **0** unsafe; LLM investigator: **not run yet** | shipped runbook rules alone: 27/42, **6 unsafe** (retry of a hand-keyed copy, confirming an uncleared outage) | `results/recovery_agent.json` |
 
 Error analysis, calibration table and provenance: `docs/EVAL.md`. Real bugs found by the suite: `docs/INCIDENTS.md`.
@@ -127,7 +128,8 @@ Emulator differences and every QBO assumption with its source: `docs/QBO_SEMANTI
   recorded reply after the matcher fixes changed their inputs; they show as "no draft", not as text.
 - The container stack is validated with `docker compose config` and the same processes were run natively; the images
   were not built here (no Docker daemon).
-- Credit notes, payments and tax codes are out of scope.
+- Credit notes, payments and tax codes are out of scope. The duplicate check needs a resolved vendor, so a second
+  copy held for an unknown vendor is not marked as a duplicate (6 of 148 constructed re-sends).
 
 ## From demo to production
 1. Production Intuit keys (sandbox contract checks are done: `results/qbo_live_contract.json`); then shadow mode (ROLLOUT §0).

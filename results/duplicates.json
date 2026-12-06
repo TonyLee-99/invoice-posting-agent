@@ -1,0 +1,272 @@
+{
+ "note": "Second arrivals are constructed from the LLM-extracted fields of the 40 eval documents (Simulated re-sends); vendors/POs Simulated as in eval/procure.ts.",
+ "docs": 40,
+ "skipped": [
+  {
+   "docId": "ipp/handwritten-invoice-book-poor-6",
+   "why": "no invoice number, vendor or total extracted"
+  },
+  {
+   "docId": "ipp/hard-multiple-invoices-3",
+   "why": "no invoice number, vendor or total extracted"
+  },
+  {
+   "docId": "ipp/photo-motion-blur-moderate",
+   "why": "no invoice number, vendor or total extracted"
+  }
+ ],
+ "recall": {
+  "n": 148,
+  "caught": 130,
+  "ci95": [
+   0.8159,
+   0.9217
+  ]
+ },
+ "falseHoldOnNextInvoice": {
+  "n": 37,
+  "held": 0,
+  "ci95": [
+   0,
+   0.0941
+  ]
+ },
+ "byVariant": {
+  "same_file": {
+   "n": 37,
+   "flagged": 34,
+   "rate": 0.919,
+   "ci95": [
+    0.787,
+    0.972
+   ]
+  },
+  "rescan_same_fields": {
+   "n": 37,
+   "flagged": 32,
+   "rate": 0.865,
+   "ci95": [
+    0.7202,
+    0.9409
+   ]
+  },
+  "number_reformatted": {
+   "n": 37,
+   "flagged": 32,
+   "rate": 0.865,
+   "ci95": [
+    0.7202,
+    0.9409
+   ]
+  },
+  "number_typo": {
+   "n": 37,
+   "flagged": 32,
+   "rate": 0.865,
+   "ci95": [
+    0.7202,
+    0.9409
+   ]
+  },
+  "control_next_invoice": {
+   "n": 37,
+   "flagged": 0,
+   "rate": 0,
+   "ci95": [
+    0,
+    0.0941
+   ]
+  }
+ },
+ "duplicateSecondArrivalAutoApproved": 0,
+ "missesStoppedForOtherReason": 18,
+ "misses": [
+  {
+   "docId": "ipp/clean-us-clean-simple",
+   "variant": "rescan_same_fields",
+   "duplicate": true,
+   "status": "NEEDS_REVIEW",
+   "codes": [
+    "vendor_ambiguous"
+   ],
+   "flagged": false
+  },
+  {
+   "docId": "ipp/clean-us-clean-simple",
+   "variant": "number_reformatted",
+   "duplicate": true,
+   "status": "NEEDS_REVIEW",
+   "codes": [
+    "vendor_ambiguous"
+   ],
+   "flagged": false
+  },
+  {
+   "docId": "ipp/clean-us-clean-simple",
+   "variant": "number_typo",
+   "duplicate": true,
+   "status": "NEEDS_REVIEW",
+   "codes": [
+    "vendor_ambiguous"
+   ],
+   "flagged": false
+  },
+  {
+   "docId": "ipp/credit-cr-suffix-za",
+   "variant": "same_file",
+   "duplicate": true,
+   "status": "REJECTED",
+   "codes": [
+    "unsupported_document"
+   ],
+   "flagged": false
+  },
+  {
+   "docId": "ipp/credit-cr-suffix-za",
+   "variant": "rescan_same_fields",
+   "duplicate": true,
+   "status": "REJECTED",
+   "codes": [
+    "unsupported_document"
+   ],
+   "flagged": false
+  },
+  {
+   "docId": "ipp/credit-cr-suffix-za",
+   "variant": "number_reformatted",
+   "duplicate": true,
+   "status": "REJECTED",
+   "codes": [
+    "unsupported_document"
+   ],
+   "flagged": false
+  },
+  {
+   "docId": "ipp/credit-cr-suffix-za",
+   "variant": "number_typo",
+   "duplicate": true,
+   "status": "REJECTED",
+   "codes": [
+    "unsupported_document"
+   ],
+   "flagged": false
+  },
+  {
+   "docId": "ipp/credit-ndc-za-ref",
+   "variant": "same_file",
+   "duplicate": true,
+   "status": "REJECTED",
+   "codes": [
+    "unsupported_document",
+    "price_over_tolerance"
+   ],
+   "flagged": false
+  },
+  {
+   "docId": "ipp/credit-ndc-za-ref",
+   "variant": "rescan_same_fields",
+   "duplicate": true,
+   "status": "REJECTED",
+   "codes": [
+    "unsupported_document",
+    "price_over_tolerance"
+   ],
+   "flagged": false
+  },
+  {
+   "docId": "ipp/credit-ndc-za-ref",
+   "variant": "number_reformatted",
+   "duplicate": true,
+   "status": "REJECTED",
+   "codes": [
+    "unsupported_document",
+    "price_over_tolerance"
+   ],
+   "flagged": false
+  },
+  {
+   "docId": "ipp/credit-ndc-za-ref",
+   "variant": "number_typo",
+   "duplicate": true,
+   "status": "REJECTED",
+   "codes": [
+    "unsupported_document",
+    "price_over_tolerance"
+   ],
+   "flagged": false
+  },
+  {
+   "docId": "ipp/credit-note-minus-za",
+   "variant": "same_file",
+   "duplicate": true,
+   "status": "REJECTED",
+   "codes": [
+    "unsupported_document"
+   ],
+   "flagged": false
+  },
+  {
+   "docId": "ipp/credit-note-minus-za",
+   "variant": "rescan_same_fields",
+   "duplicate": true,
+   "status": "REJECTED",
+   "codes": [
+    "unsupported_document"
+   ],
+   "flagged": false
+  },
+  {
+   "docId": "ipp/credit-note-minus-za",
+   "variant": "number_reformatted",
+   "duplicate": true,
+   "status": "REJECTED",
+   "codes": [
+    "unsupported_document"
+   ],
+   "flagged": false
+  },
+  {
+   "docId": "ipp/credit-note-minus-za",
+   "variant": "number_typo",
+   "duplicate": true,
+   "status": "REJECTED",
+   "codes": [
+    "unsupported_document"
+   ],
+   "flagged": false
+  },
+  {
+   "docId": "katana/test-023",
+   "variant": "rescan_same_fields",
+   "duplicate": true,
+   "status": "NEEDS_REVIEW",
+   "codes": [
+    "vendor_unknown",
+    "po_not_found"
+   ],
+   "flagged": false
+  },
+  {
+   "docId": "katana/test-023",
+   "variant": "number_reformatted",
+   "duplicate": true,
+   "status": "NEEDS_REVIEW",
+   "codes": [
+    "vendor_unknown",
+    "po_not_found"
+   ],
+   "flagged": false
+  },
+  {
+   "docId": "katana/test-023",
+   "variant": "number_typo",
+   "duplicate": true,
+   "status": "NEEDS_REVIEW",
+   "codes": [
+    "vendor_unknown",
+    "po_not_found"
+   ],
+   "flagged": false
+  }
+ ]
+}

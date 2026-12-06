@@ -112,6 +112,25 @@ fitted calibrator; with 40 docs a fitted model would overfit. ECE/Brier were not
   approvals at every threshold from 0.5 (20 auto-approved) to 0.95; target ≥ 0.98 precision is met on the point
   estimate, but 8 approvals cannot establish it — the CI lower bound is 0.68.
 
+### Same invoice received twice (Simulated second arrivals)
+`make duplicates` (no LLM; a fresh database per case) ingests each of the 37 documents with an extracted
+number, vendor and total (3 of 40 have none), then one second arrival built from the same extracted fields: the same
+file, a re-scan (new file, same fields), the number reformatted (`Invoice No. 0…`), two digits of the number swapped,
+or a control (the vendor's next invoice: new number, +7.3% amount, 30 days later). `results/duplicates.json`.
+
+| second arrival (n = 37 each) | flagged as a duplicate |
+|---|---|
+| same file | 34 |
+| re-scan, same fields | 32 |
+| number reformatted | 32 |
+| two digits swapped | 32 |
+| control: next invoice (must not be flagged) | **0** (95% CI 0-0.09) |
+
+Recall over the 148 duplicates: **130/148** (95% CI 0.82-0.92). None of the 18 misses reached AUTO_APPROVED; all
+were stopped for another reason: 3 credit notes are rejected as `unsupported_document` before the duplicate check runs
+(12 rows), and 2 invoices are held for `vendor_ambiguous` / `vendor_unknown`, where the duplicate check needs a resolved
+vendor (6 rows). A person reviewing those holds is not told it is a second copy; that is the gap.
+
 ## 4. Explanations and vendor email drafts
 10 drafts on held invoices; a draft is grounded when every number in it appears in the model's input — the
 deterministic findings plus the invoice header (numbered-list markers excluded). It is a numeric-presence check, not a

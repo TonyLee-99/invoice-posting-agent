@@ -76,3 +76,17 @@ describe("README recovery row", () => {
     expect(r).toContain(`Brier score (${c.routingScore.brier.toFixed(3)}) is no better than the model's raw self-report (${c.rawSelfReport.brier.toFixed(3)})`);
   });
 });
+
+describe("duplicate-arrival numbers", () => {
+  it("EVAL and README quote results/duplicates.json", () => {
+    const d = j("duplicates.json");
+    const e = read("docs/EVAL.md"), r = read("README.md");
+    const ci = (c: [number, number]) => `95% CI ${c[0].toFixed(2)}-${c[1].toFixed(2)}`;
+    expect(e).toContain(`**${d.recall.caught}/${d.recall.n}** (${ci(d.recall.ci95)})`);
+    expect(e).toContain(`| same file | ${d.byVariant.same_file.flagged} |`);
+    expect(e).toContain(`| two digits swapped | ${d.byVariant.number_typo.flagged} |`);
+    expect(e).toContain(`**${d.falseHoldOnNextInvoice.held}** (95% CI 0-${d.falseHoldOnNextInvoice.ci95[1].toFixed(2)})`);
+    expect(r).toContain(`**${d.recall.caught}/${d.recall.n}** flagged; **${d.duplicateSecondArrivalAutoApproved}** auto-approved; next-invoice controls held as duplicates **${d.falseHoldOnNextInvoice.held}/${d.falseHoldOnNextInvoice.n}**`);
+    expect(r).toContain(`the ${d.missesStoppedForOtherReason} misses were held or rejected`);
+  });
+});

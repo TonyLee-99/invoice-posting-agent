@@ -31,6 +31,8 @@ check: lint types test chaos eval-check
 eval-check:      ## re-run the evals from the replay cache and diff against results/
 	npx tsx eval/run.ts --n $(N) --backend replay --check
 	npx tsx eval/recovery_agent.ts --backend replay --check
+duplicates:      ## same invoice received twice: duplicate-guard recall and false holds -> results/duplicates.json (no LLM)
+	npx tsx eval/duplicates.ts
 recovery-cases:  ## rebuild the frozen recovery-investigator cases (emulator + Postgres, no LLM)
 	npx tsx eval/recovery_cases.ts 3
 recovery-eval:   ## investigator eval, live via `claude -p` (<= 2 concurrent, every call cached); dev split first
