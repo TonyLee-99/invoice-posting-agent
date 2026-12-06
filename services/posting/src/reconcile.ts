@@ -15,6 +15,8 @@ export interface ReconcileReport {
   missing: number;
   changed: number;
   orphans: number;
+  /** Marked Bills skipped because their job was still pending or in flight. */
+  inFlight?: number;
   scannedBills: number;
 }
 
@@ -59,6 +61,15 @@ export async function reconcile(db: Db, qbo: QboClient, opts: { pageSize?: numbe
         if (live) rep.reconciled++;
       });
     }
+    // An orphan item whose Bill has since been recorded as a posting (the worker finished after an earlier run saw
+    // the Bill first) is not an orphan any more: close it, so nobody voids the invoice's only Bill.
+    await db.query(
+      `update recovery_queue set resolved_at = now(), resolution = 'claimed_by_posting', resolved_by = $1,
+              evidence = jsonb_build_object('runId', $2::bigint, 'note', 'the Bill is now the recorded posting of its invoice')
+        where kind = 'orphan_remote_bill' and resolved_at is null
+          and bill_id in (select bill_id from postings where voided_at is null)`,
+      [actor, run],
+    );
     const pageSize = opts.pageSize ?? 100;
     let start = 1;
     while (true) {
@@ -70,11 +81,17 @@ export async function reconcile(db: Db, qbo: QboClient, opts: { pageSize?: numbe
         const claimed = (await db.query("select 1 from postings where bill_id = $1 and voided_at is null", [b.Id])).rows[0];
         if (claimed) continue;
         const requestId = note.slice(MARKER_PREFIX.length).split(" ")[0]!;
-        const job = (await db.query("select id, invoice_id from outbox where request_id = $1", [requestId])).rows[0];
-        rep.orphans++;
-        await withTx(db, (tx) =>
-          openRecovery(tx, { invoiceId: job?.invoice_id ?? null, outboxId: job?.id ?? null, billId: b.Id, kind: "orphan_remote_bill", detail: { billId: b.Id, requestId, docNumber: b.DocNumber ?? null, totalAmt: b.TotalAmt } }),
-        );
+        // Decided under the job's row lock: a job still pending or in flight may be about to record this very Bill
+        // (its remote write landed, its local commit has not), so it is not an orphan yet; the next run decides.
+        const opened = await withTx(db, async (tx) => {
+          const job = (await tx.query("select id, invoice_id, status from outbox where request_id = $1 for update", [requestId])).rows[0];
+          if (job && (job.status === "pending" || job.status === "in_flight")) return false;
+          if ((await tx.query("select 1 from postings where bill_id = $1 and voided_at is null", [b.Id])).rows[0]) return false;
+          await openRecovery(tx, { invoiceId: job?.invoice_id ?? null, outboxId: job?.id ?? null, billId: b.Id, kind: "orphan_remote_bill", detail: { billId: b.Id, requestId, docNumber: b.DocNumber ?? null, totalAmt: b.TotalAmt } });
+          return true;
+        });
+        if (opened) rep.orphans++;
+        else rep.inFlight = (rep.inFlight ?? 0) + 1;
       }
       await db.query("update reconciliation_runs set checkpoint = $2 where id = $1", [run, start + page.length]);
       if (page.length < pageSize) break;

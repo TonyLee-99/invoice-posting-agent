@@ -296,7 +296,13 @@ export class PostingService {
     // Namespaced by installation: approval ids restart after a reset/restore, requestids must not (INC-16).
     const installation = (await tx.query("select id from installation limit 1")).rows[0].id as string;
     const requestId = uuidv5(`${installation}:${key}`, REQUEST_ID_NS);
-    const built = buildBill(inv.fields as InvoiceFields, { qboVendorId: inv.qbo_vendor_id, requestId, ...(this.opts.accounts ? { accounts: this.opts.accounts } : {}) });
+    let built: ReturnType<typeof buildBill>;
+    try {
+      built = buildBill(inv.fields as InvoiceFields, { qboVendorId: inv.qbo_vendor_id, requestId, ...(this.opts.accounts ? { accounts: this.opts.accounts } : {}) });
+    } catch (e) {
+      // The fields cannot form a Bill (e.g. a dual-currency invoice without its rate): the approver's input is the fix.
+      throw new ConflictError(`cannot approve: ${(e as Error).message}`, { cause: e });
+    }
     await tx.query(
       `insert into outbox (invoice_id, approval_id, idempotency_key, request_id, realm_id, doc_number, vendor_ref, payload, payload_hash, status, traceparent)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending',$10)`,
@@ -314,6 +320,9 @@ export class PostingService {
       const inv = await this.lock(tx, invoiceId);
       if (inv.status !== "NEEDS_REVIEW") throw new ConflictError(`cannot approve from ${inv.status}`);
       if (inv.content_hash !== expectedContentHash) throw new ConflictError("invoice changed since it was displayed; reload and review again");
+      // A Bill cannot be built without these; say which are missing instead of failing inside the payload builder.
+      const missing = [!inv.fields.invoiceNumber && "invoice number", inv.fields.totalMinor === null && "total", !inv.fields.currency && "currency"].filter(Boolean);
+      if (missing.length) throw new ConflictError(`cannot approve: ${missing.join(", ")} missing; enter ${missing.length > 1 ? "them" : "it"} from the document first`);
       // Four eyes: whoever uploaded the invoice or authored any edit to it cannot approve it. Not only the latest edit:
       // otherwise a second person's trivial edit would let the first approve their own amount change. The invoice row
       // lock (held by edit() too) makes this check and the approval atomic with respect to edits.

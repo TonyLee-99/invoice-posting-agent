@@ -57,7 +57,12 @@
   values). If the edit was wrong, fix it in QBO and rerun reconciliation.
 - **missing_in_ledger**: the Bill was deleted in QBO. Confirm intent → `acknowledge_deleted` (posting voided, invoice
   closed). To re-post, re-submit the invoice (new approval).
-- **orphan_remote_bill**: void the extra Bill in QBO (this service never deletes ledger data) → `confirm_duplicate_voided`.
+- **orphan_remote_bill**: first run `POST /api/recovery/:id/investigate` and void only if the gate accepts
+  `void_duplicate` (the invoice has another recorded posting and this Bill is not it). Then void the extra Bill in QBO
+  (this service never deletes ledger data) → `confirm_duplicate_voided`, which is refused if the Bill was the invoice's
+  only copy. If the invoice has no posting, the Bill is its only copy: `adopt` it instead. Reconciliation closes an
+  orphan item on its own (`claimed_by_posting`) once the Bill becomes the invoice's recorded posting, and skips marked
+  Bills whose job is still pending or in flight.
 
 ## On-call notes
 - A duplicate is still possible in one documented case: requestid memory lost **and** the first write invisible to

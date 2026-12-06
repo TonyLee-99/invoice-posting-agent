@@ -103,7 +103,11 @@ export class RecoveryDesk {
       const quiet = this.opts.quietPeriodMs ?? 120_000;
       if (last.age_ms !== null && Number(last.age_ms) < quiet) throw new ConflictError(`last attempt is ${Math.round(Number(last.age_ms))} ms old; wait ${quiet} ms so no in-flight request can still commit`);
       const bills = (await this.qbo.queryBillsByDocNumber(job.doc_number)).filter((b) => b.VendorRef.value === job.vendor_ref);
-      if (bills.length) throw new ConflictError(`ledger has ${bills.length} bill(s) with DocNumber ${job.doc_number}; adopt or void instead`);
+      // A retry is refused while any Bill has this number. Closing is refused only while one of them is ours (closing
+      // would leave our Bill unrecorded); a Bill keyed by hand under the same number is exactly why one closes.
+      const ours = bills.filter((b) => (b.PrivateNote ?? "").startsWith(markerFor(job.request_id)));
+      if (r.action === "retry" && bills.length) throw new ConflictError(`ledger has ${bills.length} bill(s) with DocNumber ${job.doc_number}; adopt or void instead`);
+      if (r.action === "close_not_posted" && ours.length) throw new ConflictError(`our bill ${ours.map((b) => b.Id).join(", ")} exists with DocNumber ${job.doc_number}; adopt it instead`);
       evidence = { absentQueryAt: new Date().toISOString(), docNumber: job.doc_number };
       await locked(async (tx, cur) => {
         if (!cur.job || cur.job.status !== "dead") throw new ConflictError(`the posting job is ${cur.job?.status ?? "gone"}, not parked; nothing to ${r.action}`);
@@ -157,8 +161,14 @@ export class RecoveryDesk {
       return;
     }
 
-    // confirm_duplicate_voided: a person voided the extra Bill in QBO; verify it is gone.
+    // confirm_duplicate_voided: a person voided the extra Bill in QBO; verify it is gone. Only an extra copy may be
+    // voided: the item's Bill must not be the invoice's recorded posting, and the invoice must have another live one.
     if (item.kind !== "orphan_remote_bill" || !item.bill_id) throw new ConflictError("confirm_duplicate_voided applies to orphan bills");
+    if (item.invoice_id) {
+      const live = (await this.db.query("select bill_id from postings where invoice_id = $1 and voided_at is null", [item.invoice_id])).rows.map((x) => x.bill_id as string);
+      if (live.includes(item.bill_id)) throw new ConflictError(`bill ${item.bill_id} is this invoice's recorded posting, not a duplicate; restore it in QBO`);
+      if (!live.length) throw new ConflictError(`invoice ${item.invoice_id} has no other posting: bill ${item.bill_id} was its only copy; restore it in QBO and adopt it`);
+    }
     if (await this.qbo.getBill(item.bill_id)) throw new ConflictError("duplicate bill still exists in the ledger; void it in QBO first");
     evidence = { readAt: new Date().toISOString(), billId: item.bill_id };
     await locked((tx) => this.close(tx, item.id, r.action, actor, evidence));

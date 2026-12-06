@@ -250,7 +250,7 @@ export default function ReviewPage() {
                   {dirty ? (
                     <button className="primary" disabled={busy} onClick={saveEdit} data-testid="save">Save edit (voids approval)</button>
                   ) : (
-                    <button className="primary" disabled={busy || inv.status !== "NEEDS_REVIEW" || STATIC} onClick={() => act(() => api.approve(inv.id, inv.content_hash))} data-testid="approve">
+                    <button className="primary" disabled={busy || inv.status !== "NEEDS_REVIEW" || STATIC || !f?.invoiceNumber || f?.totalMinor === null || !f?.currency} title={!f?.invoiceNumber || f?.totalMinor === null || !f?.currency ? "enter the invoice number, total and currency first" : undefined} onClick={() => act(() => api.approve(inv.id, inv.content_hash))} data-testid="approve">
                       Approve this version
                     </button>
                   )}

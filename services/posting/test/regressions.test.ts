@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { InvoiceFields } from "@ipa/domain";
 import type { Harness } from "../src/index.ts";
-import { CONFIDENT, PgTokenStore, RecoveryDesk, SIM_VENDOR, createHarness, drain, reconcile, seedApproved, simInvoice } from "../src/index.ts";
+import { CONFIDENT, ConflictError, PgTokenStore, RecoveryDesk, SIM_VENDOR, createHarness, drain, reconcile, seedApproved, simInvoice } from "../src/index.ts";
 
 let h: Harness;
 afterEach(async () => {
@@ -226,5 +226,58 @@ describe("least-privilege application role", () => {
       await c.query("reset role");
       c.release();
     }
+  });
+});
+
+describe("reconciliation during an in-flight post (review 2026-12, r3)", () => {
+  it("a reconcile run between the remote write and the local commit opens no orphan item", async () => {
+    h = await createHarness();
+    await seedApproved(h, 1);
+    let during: Awaited<ReturnType<typeof reconcile>> | null = null;
+    // The reconciler runs while the worker's Bill exists in QBO but is not yet recorded locally.
+    const w = h.worker({ hooks: { at: async (point) => { if (point === "after_remote_write" && !during) during = await reconcile(h.db, h.qbo); } } });
+    await drain(h, [w]);
+    expect(during!.orphans).toBe(0);
+    expect(during!.inFlight).toBe(1);
+    expect((await h.db.query("select count(*)::int as n from recovery_queue where resolved_at is null")).rows[0].n).toBe(0);
+    expect((await h.db.query("select status from invoices")).rows[0].status).toBe("POSTED");
+  });
+
+  it("an orphan item opened before the worker recorded its Bill is closed by the next reconcile, and confirm_duplicate_voided refuses the recorded Bill", async () => {
+    h = await createHarness();
+    await seedApproved(h, 1);
+    await drain(h, [h.worker()]);
+    const { bill_id: bill, invoice_id: inv } = (await h.db.query("select bill_id, invoice_id from postings")).rows[0];
+    // State an older reconciler (or one that raced) could leave behind: an open orphan item for the recorded Bill.
+    await h.db.query("insert into recovery_queue (invoice_id, bill_id, kind, detail) values ($1, $2, 'orphan_remote_bill', '{}')", [inv, bill]);
+    const item = (await h.db.query("select id from recovery_queue where resolved_at is null")).rows[0].id as number;
+    const err = await new RecoveryDesk(h.db, h.qbo).resolve(item, { action: "confirm_duplicate_voided" }, "lee").catch((e) => e);
+    expect(err).toBeInstanceOf(ConflictError);
+    expect(String(err.message)).toMatch(/recorded posting, not a duplicate|still exists/);
+    await reconcile(h.db, h.qbo);
+    expect((await h.db.query("select resolution from recovery_queue where id = $1", [item])).rows[0].resolution).toBe("claimed_by_posting");
+  });
+
+  it("confirm_duplicate_voided is refused when the voided Bill was the invoice's only copy", async () => {
+    h = await createHarness();
+    await seedApproved(h, 1);
+    h.emu.setFaults([{ op: "create", effect: "hang_after_commit", times: 1 }]);
+    await drain(h, [h.worker({ maxUncertainAttempts: 1 })], { maxMs: 5000 });
+    await reconcile(h.db, h.qbo);
+    const o = (await h.db.query("select id, bill_id from recovery_queue where kind = 'orphan_remote_bill' and resolved_at is null")).rows[0];
+    h.emu.drift("delete", o.bill_id); // a person voided it in QBO, following the old runbook
+    await expect(new RecoveryDesk(h.db, h.qbo).resolve(Number(o.id), { action: "confirm_duplicate_voided" }, "lee")).rejects.toThrow(/only copy/);
+  });
+});
+
+describe("approval of an invoice missing a required field (review 2026-12, r3)", () => {
+  it("approving a held invoice with no invoice number is a 409 naming the field, not a 500", async () => {
+    h = await createHarness();
+    const r = await h.svc.ingest({ fields: { ...simInvoice(1), invoiceNumber: null }, confidence: CONFIDENT });
+    expect(r.status).toBe("NEEDS_REVIEW");
+    const err = await h.svc.approve(r.id, "maria.ap", (await h.svc.get(r.id)).content_hash).catch((e) => e);
+    expect(err).toBeInstanceOf(ConflictError);
+    expect(String(err.message)).toMatch(/invoice number/);
+    expect((await h.svc.get(r.id)).status).toBe("NEEDS_REVIEW");
   });
 });

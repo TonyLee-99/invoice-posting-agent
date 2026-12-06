@@ -77,7 +77,9 @@ export async function validateProposal(src: InvestigationSource, p: Proposal, op
       break;
     case "void_duplicate":
       need(Boolean(bill), `bill ${billId ?? "(none)"} not found in the ledger`);
-      need(item.kind === "orphan_remote_bill" || item.kind === "ambiguous_remote", `void_duplicate does not apply to ${item.kind}`);
+      // Only an orphan item can be closed after the void (confirm_duplicate_voided); for an ambiguous item adopt one copy
+      // first, and reconciliation then opens the other as an orphan.
+      need(item.kind === "orphan_remote_bill", `void_duplicate does not apply to ${item.kind}`);
       if (bill) {
         need(Boolean(bill.markerRequestId), "bill was keyed by hand, not by this integration; voiding it is the vendor/AP team's call");
         need(!posting || posting.billId !== bill.id, "this bill is the invoice's recorded posting, not a duplicate");
