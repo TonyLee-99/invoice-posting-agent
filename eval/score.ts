@@ -130,3 +130,35 @@ export function wilson(k: number, n: number, z = 1.96): [number, number] | null 
   const m = z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n));
   return [r4((c - m) / d), r4((c + m) / d)];
 }
+
+/**
+ * Paired bootstrap of the micro-F1 difference A - B over documents (both systems scored on the same docs, so each
+ * resample draws the same documents for both). Returns the point difference, a 95% CI and P(diff < threshold).
+ */
+export function pairedBootstrapF1Diff(a: ReturnType<typeof scoreDoc>[], b: ReturnType<typeof scoreDoc>[], threshold = 0, iters = 5000, seed = 11): { diff: number; ci95: [number, number]; pBelowThreshold: number; threshold: number; iters: number } {
+  if (a.length !== b.length) throw new Error("paired bootstrap needs the same documents");
+  let s = seed >>> 0;
+  const rand = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const vals: number[] = [];
+  for (let i = 0; i < iters; i++) {
+    const idx = a.map(() => Math.floor(rand() * a.length));
+    vals.push(aggregate(idx.map((k) => a[k]!)).microF1 - aggregate(idx.map((k) => b[k]!)).microF1);
+  }
+  vals.sort((x, y) => x - y);
+  return { diff: r4(aggregate(a).microF1 - aggregate(b).microF1), ci95: [r4(vals[Math.floor(iters * 0.025)]!), r4(vals[Math.floor(iters * 0.975)]!)], pBelowThreshold: r4(vals.filter((v) => v < threshold).length / iters), threshold, iters };
+}
+
+/** Brier score and expected calibration error (10 equal-width bins) of probability-like scores against 0/1 outcomes. */
+export function calibrationError(pairs: { p: number; y: boolean }[], bins = 10): { n: number; brier: number; ece: number } {
+  if (!pairs.length) return { n: 0, brier: 0, ece: 0 };
+  const brier = pairs.reduce((s, x) => s + (x.p - (x.y ? 1 : 0)) ** 2, 0) / pairs.length;
+  let ece = 0;
+  for (let k = 0; k < bins; k++) {
+    const inBin = pairs.filter((x) => (k === bins - 1 ? x.p >= k / bins : x.p >= k / bins && x.p < (k + 1) / bins));
+    if (!inBin.length) continue;
+    const conf = inBin.reduce((s, x) => s + x.p, 0) / inBin.length;
+    const acc = inBin.filter((x) => x.y).length / inBin.length;
+    ece += (inBin.length / pairs.length) * Math.abs(conf - acc);
+  }
+  return { n: pairs.length, brier: r4(brier), ece: r4(ece) };
+}

@@ -39,7 +39,7 @@ describe("README matches results/", () => {
     has(`(95% CI ${f3(ex.llm.microF1CI95[0])}–${f3(ex.llm.microF1CI95[1])})`);
     has(`baseline **${f3(ex.baseline.microF1)}** (${f3(ex.baseline.microF1CI95[0])}–${f3(ex.baseline.microF1CI95[1])})`);
     has(`F1 **${f3(ex.llm.microF1)}**`);
-    has(`on ${ex.sample.n} public labelled invoices`);
+    has(`on ${ex.sample.n} synthetic public benchmark invoices`);
   });
   it("routing and official scorer", () => {
     expect(rt.chosen.precision).toBe(1);
@@ -54,7 +54,11 @@ describe("README matches results/", () => {
     has(`${mt.addedFxVariants.correct}/${mt.addedFxVariants.n} added FX cases`);
     expect(rt.matcherOnLabels.accuracy).toBe(mt.originalEvalSample.accuracy);
   });
-  it("cost", () => {
-    has(`$${j("cost.json").perInvoiceUsdMean.toFixed(4)}`);
+  it("end to end and cost", () => {
+    const e2e = rt.endToEndOnExtracted;
+    has(`**${e2e.correct}/${e2e.n}** match the expected outcome; clean invoices auto-approved **${e2e.touchlessOnClean.autoApproved}/${e2e.touchlessOnClean.clean}** (${e2e.touchlessOnClean.clean - e2e.touchlessOnClean.autoApproved} held for a person)`);
+    const c = j("cost.json");
+    has(`$${c.perInvoiceUsdMean.toFixed(4)}`);
+    has(`p50 ${(c.llmLatencyMsP50 / 1000).toFixed(1)} s`);
   });
 });

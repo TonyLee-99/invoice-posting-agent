@@ -495,6 +495,33 @@
    "accuracy": 1
   }
  ],
+ "calibrationError": {
+  "routingScore": {
+   "n": 184,
+   "brier": 0.042,
+   "ece": 0.0605
+  },
+  "rawSelfReport": {
+   "n": 184,
+   "brier": 0.0404,
+   "ece": 0.031
+  }
+ },
+ "docsAllCriticalFieldsRight": {
+  "llm": 35,
+  "baseline": 16,
+  "n": 40
+ },
+ "pairedDifference": {
+  "diff": 0.1763,
+  "ci95": [
+   0.1427,
+   0.2077
+  ],
+  "pBelowThreshold": 0.062,
+  "threshold": 0.15,
+  "iters": 5000
+ },
  "errors": [
   {
    "docId": "ipp/currency-dual-usd-nad-4",

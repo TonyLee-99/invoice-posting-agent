@@ -13,13 +13,13 @@ killed mid-post.**
 
 | business problem | what I built | measured results |
 |---|---|---|
-| AP teams key invoices into QuickBooks by hand; the costly failures are on the **write**: a Bill entered twice is paid twice, a lost one becomes a late fee. | Upload → parse/OCR → LLM extraction (zod-validated, per-field confidence) → **deterministic** 3-way match → routing → review UI with approvals bound to a content hash → transactional outbox → worker posts with a stable `requestid` after querying first → nightly reconciliation → recovery queue. | Chaos (emulator, 300 seeds): **0** lost, **0** duplicates in the 257 non-residual seeds, **1** in the 43 residual-risk seeds; all defenses off: **85 of 100** seeds produce duplicates. Extraction F1 **0.941** (95% CI 0.889–0.981) vs **0.765** regex baseline on 40 public labelled invoices. Auto-approval **8/8** correct (n=8, Wilson 95% CI 0.68–1.00). **$0.0012** LLM cost per invoice. |
+| AP teams key invoices into QuickBooks by hand; the costly failures are on the **write**: a Bill entered twice is paid twice, a lost one becomes a late fee. | Upload → parse/OCR → LLM extraction (zod-validated, per-field confidence) → **deterministic** 3-way match → routing → review UI with approvals bound to a content hash → transactional outbox → worker posts with a stable `requestid` after querying first → nightly reconciliation → recovery queue. | Chaos (emulator, 300 seeds, injected faults): **0** lost, **0** duplicates in the 257 non-residual seeds, **1** in the 43 residual-risk seeds; all defenses off: **85 of 100** seeds produce duplicates. Extraction F1 **0.941** (95% CI 0.889–0.981) vs **0.765** regex baseline on 40 synthetic public benchmark invoices. Auto-approval **8/8** correct (n=8, Wilson 95% CI 0.68–1.00). **$0.0012** LLM cost per invoice. |
 
 ### What ran live (QuickBooks Online sandbox, 2026-11-11)
 | run | result | source |
 |---|---|---|
 | Contract checks | repeat requestid → same Bill; same requestid + different body → original response; concurrent twin → **HTTP 425**, 1 Bill; DocNumber query saw the new Bill after **350 ms**; duplicate DocNumber with a new requestid is **accepted**; token refresh works (refresh token did not rotate) | `results/qbo_live_contract.json` |
-| Demo: 10 invoices through the real pipeline, one worker process SIGKILLed after its remote write | **10/10** posted, **1** adopted after the kill, **0** duplicates, **0** missing, reconciliation 10/10, recovery queue empty | `results/qbo_live_demo.json` |
+| Demo: 10 **Simulated** invoices through the posting path only (fields injected; no parsing or LLM extraction), one worker process SIGKILLed after its remote write; 4th live run (runs 1–2 failed, see postmortem) | **10/10** posted, **1** adopted after the kill, **0** duplicates, **0** missing, reconciliation 10/10, recovery queue empty | `results/qbo_live_demo.json` |
 
 The first live runs found three gaps the emulator had hidden — QBO filling `DueDate`, HTTP 425 for in-flight
 requestids, cached requestid responses replayed to a fresh database. All three are fixed and now reproduced offline
@@ -27,7 +27,7 @@ requestids, cached requestid responses replayed to a fresh database. All three a
 
 **More:** [architecture](#architecture) · [run it](#run-it-offline-3-commands) · [results](#results) ·
 [real vs simulated](#what-is-real-and-what-is-simulated) · [limitations](#limitations) · [project documents](docs/README.md)
-(PRD, design, acceptance, eval, runbook, rollout, ADRs, incidents) · static demo: `docs/demo/`
+(PRD, design, acceptance, eval, runbook, rollout, ADRs, incidents) · [static demo](https://tonylee-99.github.io/invoice-posting-agent/demo/)
 
 ## Architecture
 
@@ -74,7 +74,7 @@ redirect URI `http://localhost:8777/callback`, keys in the keychain as `qbo-clie
 ```bash
 make qbo-auth        # OAuth connect -> private/qbo_tokens.json (0600, gitignored)
 make qbo-contract    # sandbox contract checks for the documented-vs-unknown QBO behaviors -> results/qbo_live_contract.json
-make qbo-live-demo   # 10 Bills through the real pipeline + worker SIGKILL + reconciliation -> results/qbo_live_demo.json
+make qbo-live-demo   # 10 Simulated invoices through the posting path + worker SIGKILL + reconciliation -> results/qbo_live_demo.json
 ```
 
 Without credentials each target prints `SKIP` and exits 0; the same scripts are rehearsed against the emulator in CI.
@@ -86,11 +86,12 @@ Without credentials each target prints `SKIP` and exits 0; the same scripts are 
 | Chaos, 300 seeds on the emulator: 4,180 invoices, 917 worker crashes, 75 emulator restarts, stalls, edits, and 2,799 injected remote events — **1,615 failures** (697 5xx before commit, 683 committed-then-response-lost: 5xx after commit / connection reset / hang, 34 hangs without commit, 139 throttling, 62 token expiries) plus **1,184 latency-only** | duplicates: **0** in 257 non-residual seeds, **1** in 43 residual-risk seeds (detected by reconciliation, voided by the runbook); lost: **0**; ledger≠local after reconciliation: **0** | all defenses off: 353 duplicates, 85/100 seeds | `results/chaos.json` |
 | Deterministic fault scenarios A1–A18 incl. real SIGKILL of a worker process | all pass | requestid or query-first ablated alone → duplicate; fencing and lease guard are redundant layers (duplicate only with both off) | `services/posting/test/*.test.ts` |
 | Field extraction micro F1 (40 docs, test split) | **0.941** (0.889–0.981) | regex baseline **0.765** (0.712–0.809) | `results/extraction.json` |
-| IPP official scorer, key fields | **184 / 208** (88.5%) | — | `results/ipp_official_scores.json` |
+| IPP benchmark's own scorer, key fields | **184 / 208** (88.5%) | — | `results/ipp_official_scores.json` |
 | Matcher self-consistency check (label fields vs **Simulated** POs/receipts/vendors generated from the same labels — not independent evidence) | **1.000** (40/40) on the eval set; **0.997** (296/297) on all labelled docs; 16/16 added FX cases | 0.975 (39/40) before the dual-currency rule | `results/matching.json` |
 | Auto-approval at threshold 0.9 | **20%** auto-approved; **8/8** correct (n=8, Wilson 95% CI 0.68–1.00) | — | `results/routing.json` |
 | Drafted vendor emails with only grounded numbers | **10 / 10** (first run 4/10, fixed: INC-6) | — | `results/drafts.json` |
-| LLM cost / latency per invoice | **$0.0012**, p50 9.5 s | — | `results/cost.json` |
+| End to end on extracted fields (threshold 0.9) | **23/40** match the expected outcome; clean invoices auto-approved **8/24** (16 held for a person) | — | `results/routing.json` |
+| LLM cost / latency per invoice | **$0.0012**, p50 9.3 s (mostly `claude -p` process start) | — | `results/cost.json` |
 
 Error analysis, calibration table and provenance: `docs/EVAL.md`. Real bugs found by the suite: `docs/INCIDENTS.md`.
 
@@ -98,7 +99,7 @@ Error analysis, calibration table and provenance: `docs/EVAL.md`. Real bugs foun
 
 | real | **Simulated** / not live |
 |---|---|
-| Invoice documents and labels: two public benchmarks (IPP CC BY 4.0, 181 docs; Katana MIT, 116 docs) — generated documents, labels by their publishers | POs, goods receipts, vendor master, discrepancies (generated from labels, `eval/procure.ts`) |
+| Labels of two public benchmarks (IPP CC BY 4.0, 181 docs; Katana MIT, 116 docs), written by their publishers | Invoice **documents** are synthetic (generated by the benchmark publishers), not real company invoices; POs, goods receipts, vendor master, discrepancies (generated from labels, `eval/procure.ts`) |
 | Every LLM call (cached in `cache/replay/`), every fault-injection result, the reconciliation runs | QuickBooks: chaos and fault suites run against the local **emulator**; the real adapter ran against a QBO **sandbox** company (contract checks + a 10-invoice demo), not a production company |
 | The review UI and API running the full pipeline | Stakeholder discovery and ROI inputs (`docs/DISCOVERY.md`, `results/roi.json`) |
 

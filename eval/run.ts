@@ -12,7 +12,7 @@ import type { Discrepancy } from "@ipa/matching";
 import { route, threeWayMatch } from "@ipa/matching";
 import type { ManifestDoc } from "./prepare.ts";
 import { gtFields, procurementFor } from "./procure.ts";
-import { aggregate, bootstrapF1, scoreDoc, wilson } from "./score.ts";
+import { aggregate, bootstrapF1, calibrationError, pairedBootstrapF1Diff, scoreDoc, wilson } from "./score.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const args = process.argv.slice(2);
@@ -94,6 +94,11 @@ runs.forEach((r, i) => {
   }
 });
 
+// Document level: every posting-critical field right (what decides whether a person has to touch the invoice).
+const allCriticalRight = (s: (typeof scoredLlm)[number]) => s.fields.filter((f) => (CRITICAL_FIELDS as readonly string[]).includes(f.field)).every((f) => f.correct);
+// Calibration of the routing score vs the model's raw self-reported confidence, same 5 critical fields.
+const calPairs = (raw: boolean) => runs.flatMap((r, i) => (r.conf && r.llm ? scoredLlm[i]!.fields.filter((f) => (CRITICAL_FIELDS as readonly string[]).includes(f.field)).map((f) => ({ p: raw ? r.llm![f.field as ScalarField].confidence : (r.conf![f.field as ScalarField] ?? 0), y: f.correct })) : []));
+
 const extraction = {
   sample: { n: runs.length, ipp: runs.filter((r) => r.doc.source === "ipp").length, katana: runs.filter((r) => r.doc.source === "katana").length, split: "test", byParse: count(runs.map((r) => r.parse.method)), byCategory: count(runs.map((r) => r.doc.category)) },
   model: MODEL,
@@ -101,6 +106,9 @@ const extraction = {
   llm: { ...aggregate(scoredLlm), microF1CI95: bootstrapF1(scoredLlm), ipp: bySource("ipp", scoredLlm), katana: bySource("katana", scoredLlm), schemaFailures: runs.filter((r) => !r.llm).length, repaired: runs.filter((r) => r.repaired).length },
   baseline: { ...aggregate(scoredBase), microF1CI95: bootstrapF1(scoredBase), ipp: bySource("ipp", scoredBase), katana: bySource("katana", scoredBase) },
   calibration: calib.map((b) => ({ ...b, accuracy: b.n ? Math.round((b.correct / b.n) * 1000) / 1000 : null })),
+  calibrationError: { routingScore: calibrationError(calPairs(false)), rawSelfReport: calibrationError(calPairs(true)) },
+  docsAllCriticalFieldsRight: { llm: scoredLlm.filter(allCriticalRight).length, baseline: scoredBase.filter(allCriticalRight).length, n: runs.length },
+  pairedDifference: pairedBootstrapF1Diff(scoredLlm, scoredBase, 0.15),
   errors,
 };
 
@@ -130,7 +138,7 @@ const routing = {
   cases: cases.length,
   scenarios: count(cases.map((c) => c.proc.scenario)),
   matcherOnLabels: { accuracy: round(gtRuns.filter((x) => x.expected === x.got).length / gtRuns.length), confusion: confusion(gtRuns), misses: gtRuns.filter((x) => x.expected !== x.got) },
-  endToEndOnExtracted: { threshold: THRESHOLD, accuracy: round(e2e.filter((x) => x.expected === x.got).length / e2e.length), confusion: confusion(e2e), misses: e2e.filter((x) => x.expected !== x.got) },
+  endToEndOnExtracted: { threshold: THRESHOLD, correct: e2e.filter((x) => x.expected === x.got).length, n: e2e.length, accuracy: round(e2e.filter((x) => x.expected === x.got).length / e2e.length), confusion: confusion(e2e), touchlessOnClean: { autoApproved: e2e.filter((x) => x.expected === "clean" && x.got === "clean").length, clean: e2e.filter((x) => x.expected === "clean").length }, misses: e2e.filter((x) => x.expected !== x.got) },
   thresholdSweep: sweep,
   chosen: sweep.find((s) => s.threshold === THRESHOLD),
 };

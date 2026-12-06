@@ -1,0 +1,51 @@
+// Committed docs must (1) quote numbers that match results/ and (2) contain no build-process wording.
+import { describe, expect, it } from "vitest";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
+
+const ROOT = path.resolve(import.meta.dirname, "../..");
+const read = (f: string) => readFileSync(path.join(ROOT, f), "utf8");
+const j = (f: string) => JSON.parse(read(`results/${f}`));
+const SKIP = new Set(["node_modules", ".next", "demo", "cache", "results", "data", "out", "test-results", "playwright-report"]);
+
+function walk(dir: string, keep: (f: string) => boolean, out: string[] = []): string[] {
+  for (const name of readdirSync(path.join(ROOT, dir))) {
+    if (SKIP.has(name)) continue;
+    const rel = path.join(dir, name);
+    if (statSync(path.join(ROOT, rel)).isDirectory()) walk(rel, keep, out);
+    else if (keep(rel)) out.push(rel);
+  }
+  return out;
+}
+
+describe("docs quote results/", () => {
+  it("EVAL and ACCEPTANCE cost/latency numbers", () => {
+    const c = j("cost.json");
+    const p50 = `p50 ${(c.llmLatencyMsP50 / 1000).toFixed(1)} s`;
+    for (const f of ["docs/EVAL.md", "docs/ACCEPTANCE.md"]) expect(read(f), f).toContain(p50);
+    expect(read("docs/EVAL.md")).toContain(`$${c.totalUsd.toFixed(3)} total`);
+  });
+  it("EVAL threshold sweep low end", () => {
+    const s = j("routing.json").thresholdSweep.find((x: { threshold: number }) => x.threshold === 0.5);
+    expect(read("docs/EVAL.md")).toContain(`from 0.5 (${s.autoApproved} auto-approved)`);
+  });
+});
+
+// Phrases that describe how the repo was produced rather than what it does, plus overclaims the reviews caught.
+const BANNED: RegExp[] = [
+  /\bcoordinator\b/i, /session log/i, /reviews\//, /\bcodex\b/i, /rescope/i, /owner'?s? policy/i, /\bround 2\b/i,
+  /co-authored-by/i, /claude code/i, /generated (by|with) (ai|claude|an? (llm|agent))/i, /calibrated confidence/i,
+  /real pipeline/i, /no intuit developer account/i, /via a logistic model fit/i,
+];
+
+describe("no build-process wording or known overclaims", () => {
+  const files = [
+    "README.md", "Makefile", "NOTICE",
+    ...walk("docs", (f) => f.endsWith(".md")),
+    ...["packages", "services", "apps", "eval", "scripts"].flatMap((d) => walk(d, (f) => /\.(ts|tsx|sql)$/.test(f) && !f.endsWith("docs.test.ts"))),
+  ];
+  it.each(files)("%s", (f) => {
+    const text = read(f);
+    for (const re of BANNED) expect(re.test(text), `${f} matches ${re}`).toBe(false);
+  });
+});

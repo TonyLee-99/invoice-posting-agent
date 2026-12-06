@@ -30,6 +30,8 @@
  },
  "endToEndOnExtracted": {
   "threshold": 0.9,
+  "correct": 23,
+  "n": 40,
   "accuracy": 0.575,
   "confusion": {
    "clean": {
@@ -43,6 +45,10 @@
     "review": 11,
     "reject": 1
    }
+  },
+  "touchlessOnClean": {
+   "autoApproved": 8,
+   "clean": 24
   },
   "misses": [
    {
