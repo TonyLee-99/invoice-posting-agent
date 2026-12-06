@@ -3,7 +3,7 @@
 do $$
 begin
   create role ipa_app nologin;
-exception when duplicate_object then null;
+exception when duplicate_object or unique_violation then null;  -- unique_violation: a concurrent create on a fresh cluster
 end $$;
 grant usage on schema public to ipa_app;
 grant select, insert, update, delete on all tables in schema public to ipa_app;
