@@ -1,4 +1,4 @@
-// `make qbo-live-demo`: post ~10 Simulated invoices to the real QBO sandbox through the real pipeline (ingest ->
+// `make qbo-live-demo`: post ~10 Simulated invoices to the real QBO sandbox through the posting path (ingest ->
 // match -> route -> outbox -> worker), kill a worker process mid-post (SIGKILL after the remote write, before the
 // local commit), recover with a second worker, run reconciliation, and check: one Bill per DocNumber in the
 // sandbox, ledger == local. Writes results/qbo_live_demo.json. Skips without credentials.

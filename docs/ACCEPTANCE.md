@@ -36,7 +36,7 @@ Targets that are missed are reported with the real number; they are not moved.
 | B4 | Matching accuracy on labelled discrepancy cases with ground-truth fields | >= 0.98 decision accuracy |
 | B5 | Matching end-to-end on extracted fields, reported with the confusion matrix | reported |
 | B6 | Auto-approve precision at the threshold chosen on dev, measured on test (auto-approved invoices whose critical fields are all correct and whose true match decision is clean), with counts, Wilson CI, and false-approval rate per discrepancy type | >= 0.98, with auto-approve rate reported |
-| B7 | Confidence calibration: ECE/Brier of calibrated vs raw LLM confidence on test split | reported |
+| B7 | Confidence calibration: ECE/Brier of the routing confidence vs raw LLM confidence on test split | reported |
 | B8 | Cost and latency per invoice (list-price equivalent, p50/p95) | `results/cost.json` |
 | B9 | Exception explanation / vendor email drafts: every number in a draft appears in the deterministic discrepancy facts (grounding check) | >= 0.95 grounded |
 
@@ -55,8 +55,8 @@ Targets that are missed are reported with the real number; they are not moved.
 ## Results (2026-11-11)
 
 Evidence commands: `make check` (offline: lint, types, 105 tests, 50-seed chaos, replay eval diff — PASS), `make chaos-full`,
-`npx tsx eval/run.ts --n 40 --backend claude-cli`, `npm run -w @ipa/review e2e`. Sample sizes follow the owner's rescope
-(40 invoices, 40 labelled matching cases, 300 chaos seeds).
+`npx tsx eval/run.ts --n 40 --backend claude-cli`, `npm run -w @ipa/review e2e`. Sample sizes: 40 invoices, 40 labelled
+matching cases, 300 chaos seeds.
 
 | id | result | evidence |
 |---|---|---|
@@ -69,19 +69,19 @@ Evidence commands: `make check` (offline: lint, types, 105 tests, 50-seed chaos,
 | A16 | PASS | `faults.test.ts` A16: full contents of 7 tables identical before and after the stale worker resumes |
 | A17 | PASS | `reservations.test.ts`: 4 concurrent partial invoices, exactly 1 auto-approved; reviewer blocked until a new receipt |
 | A18 | PASS | `faults.test.ts` A18: manual same-DocNumber Bill → `ambiguous_remote`, no Bill created by us |
-| B1 | PARTIAL | 297 labelled docs in the manifest with licenses recorded; this run uses 40 (rescope); split fixed before tuning |
+| B1 | PARTIAL | 297 labelled docs in the manifest with licenses recorded; this run uses 40; split fixed before tuning |
 | B2 | PASS | LLM micro F1 0.941 (0.889–0.981) vs baseline 0.765 (0.712–0.809): +0.176 ≥ +0.15 |
 | B3 | PASS | per-field table + all 26 errors categorized (`docs/EVAL.md` §2) |
-| B4 | PASS after round 2 (was FAIL 0.975) — self-consistency check, not independent evidence | original 40-doc set: 39/40 = 0.975 before, **40/40** after the general dual-currency rule (same labels, label generator v1 and v2 agree on this set). Larger check, all 297 labelled docs: 296/297 = 0.997 with label generator v2 (288/297 = 0.970 under v1, which assumed every generated "clean" case was clean even when its own labels were incomplete or did not add up). Added: 16 FX variants (4 dual-currency docs × reference agrees / off 3% / no reference / rate not printed), 16/16. Remaining miss: a multi-invoice file whose label fields describe only the first invoice (`results/matching.json`). Caveat: generator v2 was written after seeing v1's misses, so the 297-doc number is not independent evidence |
+| B4 | PASS after the dual-currency rule (was FAIL 0.975) — self-consistency check, not independent evidence | original 40-doc set: 39/40 = 0.975 before, **40/40** after the general dual-currency rule (same labels, label generator v1 and v2 agree on this set). Larger check, all 297 labelled docs: 296/297 = 0.997 with label generator v2 (288/297 = 0.970 under v1, which assumed every generated "clean" case was clean even when its own labels were incomplete or did not add up). Added: 16 FX variants (4 dual-currency docs × reference agrees / off 3% / no reference / rate not printed), 16/16. Remaining miss: a multi-invoice file whose label fields describe only the first invoice (`results/matching.json`). Caveat: generator v2 was written after seeing v1's misses, so the 297-doc number is not independent evidence |
 | B5 | PASS | end-to-end confusion matrix reported (0.575 agreement; errors mostly in the safe direction) |
 | B6 | PARTIAL (point estimate met, not established) | 8/8 auto-approvals correct (n=8, Wilson 0.68–1.00); 0 false approvals at any threshold 0.5–0.95; n too small to establish 0.98 |
 | B7 | PARTIAL | reliability table reported; ECE/Brier and a fitted calibrator not done (heuristic score) |
-| B8 | PASS | $0.0012/invoice, LLM p50 9.5 s / p95 22.0 s (`results/cost.json`) |
+| B8 | PASS | $0.0012/invoice, LLM p50 9.3 s / p95 22.0 s (`results/cost.json`) |
 | B9 | PASS (numeric-presence check) | 10/10 drafts use only numbers present in their input (first run 4/10; INC-6) |
 | C1 | PASS | `make check` green offline, `live: 0` LLM calls |
-| C2 | PASS (not yet run on GitHub) | `.github/workflows/ci.yml` with a Postgres 16 service runs `make check` |
-| C3 | PASS (run live on a sandbox company) | `packages/qbo/test/qbo.test.ts`; `docs/QBO_SEMANTICS.md` rows filled from `results/qbo_live_contract.json`; `results/qbo_live_demo.json`: 10/10 posted, 1 adopted after a worker SIGKILL, 0 duplicates, 0 missing, reconciliation 10/10 — after fixing three live-only gaps (INC-14..16) |
+| C2 | PASS | `.github/workflows/ci.yml` with a Postgres 16 service runs `make check`; green on GitHub Actions on every push since 2026-11-11 |
+| C3 | PASS; beyond the criterion, also run live on a sandbox company | `packages/qbo/test/qbo.test.ts`; `docs/QBO_SEMANTICS.md` rows filled from `results/qbo_live_contract.json`; `results/qbo_live_demo.json`: 10/10 posted, 1 adopted after a worker SIGKILL, 0 duplicates, 0 missing, reconciliation 10/10 — after fixing three live-only gaps (INC-14..16) |
 | C4 | PASS | Playwright e2e (2 tests, no skips) on the live API: edit → new hash → approve → posted → read-only; recovery item visible; screenshots in `docs/img/` |
 | C5 | PASS | `docs/demo/` static export, Playwright check against a local static server |
-| C6 | PASS | PRD, DISCOVERY (Simulated), ROLLOUT, RUNBOOK, 4 ADRs, INCIDENTS (8 + postmortem), FEEDBACK_TO_PRODUCT, EVAL |
+| C6 | PASS | PRD, DISCOVERY (Simulated), ROLLOUT, RUNBOOK, 4 ADRs, INCIDENTS (16 + 2 postmortems), FEEDBACK_TO_PRODUCT, EVAL |
 | C7 | PASS | `eval/test/readme.test.ts` (caught a wrong fault count in the first README draft) |

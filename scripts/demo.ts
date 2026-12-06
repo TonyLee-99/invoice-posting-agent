@@ -1,4 +1,5 @@
-// End-to-end demo on the real pipeline: QBO emulator + Postgres + API + worker, documents from the eval sample.
+// End-to-end demo: recorded extractions of the eval-sample documents through the posting service, QBO emulator,
+// Postgres, API and worker.
 //   tsx scripts/demo.ts --serve            seed, then serve the API on :4000 with a worker loop (UI: npm run dev -w @ipa/review)
 //   tsx scripts/demo.ts --export           seed, then write the static demo data into apps/review/public/demo-data
 //   --backend replay|claude-cli (default replay: cached LLM calls only; claude-cli records new ones)

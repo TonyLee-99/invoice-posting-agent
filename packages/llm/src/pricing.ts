@@ -1,4 +1,4 @@
-// USD per million tokens, Anthropic first-party list prices (skill reference table cached 2026-11-03).
+// USD per million tokens, Anthropic first-party list prices as published on 2026-11-03.
 export const PRICES: Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }> = {
   "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },

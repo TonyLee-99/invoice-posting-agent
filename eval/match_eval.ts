@@ -43,7 +43,7 @@ const acc = (xs: { expected: string; got: string }[]) => ({ n: xs.length, correc
 const original = rows.filter((r) => evalSample.has(r.docId));
 const out = {
   note: "Matcher + routing on label fields (isolates the deterministic matcher). Procurement data Simulated from labels.",
-  originalEvalSample: { ...acc(original), generatorV1: acc(original.map((r) => ({ expected: r.expectedV1, got: r.got }))), before: { n: 40, correct: 39, accuracy: 0.975, source: "results/routing.json before the dual-currency rule (commit c89f34a)" }, misses: original.filter((x) => x.expected !== x.got) },
+  originalEvalSample: { ...acc(original), generatorV1: acc(original.map((r) => ({ expected: r.expectedV1, got: r.got }))), before: { n: 40, correct: 39, accuracy: 0.975, source: "results/routing.json before the dual-currency rule (commit a3cd0d4)" }, misses: original.filter((x) => x.expected !== x.got) },
   allLabelledDocs: { ...acc(rows), misses: rows.filter((x) => x.expected !== x.got) },
   allLabelledDocsGeneratorV1: { ...acc(rows.map((r) => ({ expected: r.expectedV1, got: r.got }))), note: "same matcher, v1 expected-outcome rule (did not account for labels that are themselves incomplete or inconsistent)" },
   dualCurrencyDocs: { ...acc(rows.filter((r) => r.dualCurrency)), docs: rows.filter((r) => r.dualCurrency) },

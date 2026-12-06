@@ -47,7 +47,7 @@ Run live against a sandbox company on 2026-11-11 (see INCIDENTS INC-14..16); the
 the emulator in CI
 (`services/posting/test/live_rehearsal.test.ts`).
 
-One-time setup (owner):
+One-time setup:
 1. developer.intuit.com → create an app (QuickBooks Online and Payments) → **Development / sandbox keys**; scope
    **Accounting** (`com.intuit.quickbooks.accounting`). A sandbox company is created with the developer account.
 2. Redirect URI in the app's Development settings, exactly: `http://localhost:8777/callback`.

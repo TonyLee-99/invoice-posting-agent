@@ -13,7 +13,7 @@
    "n": 40,
    "correct": 39,
    "accuracy": 0.975,
-   "source": "results/routing.json before the dual-currency rule (commit c89f34a)"
+   "source": "results/routing.json before the dual-currency rule (commit a3cd0d4)"
   },
   "misses": []
  },

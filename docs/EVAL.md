@@ -1,7 +1,6 @@
 # Evaluation
 
-Every number below is in `results/` and was produced by the command shown. Sample sizes are small on purpose (owner's
-rescope: numbers must be real, not large); every size is a knob.
+Every number below is in `results/` and was produced by the command shown. Every sample size is a knob.
 
 | what | command | file |
 |---|---|---|
@@ -11,7 +10,8 @@ rescope: numbers must be real, not large); every size is a knob.
 | ROI assumption model | `npx tsx scripts/roi.ts` | `roi.json` |
 
 **Scale up:** `make data && npx tsx eval/run.ts --n 232 --backend claude-cli` (the test split has 232 of the 297
-labelled documents; ~300 Haiku calls, about $0.36 list-price equivalent at the measured $0.0012/invoice).
+labelled documents; about 232 extraction calls plus repairs, roughly $0.28 list-price equivalent at the measured
+$0.0012/invoice).
 
 ## 1. Data and provenance
 
@@ -51,10 +51,11 @@ due date 0.750 / 0.813 · currency 1.000 / 0.500 · subtotal 0.925 / 0.400 · ta
 document type 0.958 / 0.958 · vendor tax id 0.938 / 0.938. The baseline is better on due date (LLM misses printed
 due dates on photos).
 
-**External judge.** The IPP part was re-scored with the publisher's official scorer (`scorer/evaluate.py`,
+**External judge.** The IPP part was re-scored with the benchmark publisher's own scorer (`scorer/evaluate.py`,
 `--allow-missing`, 24 docs): 184 / 208 key fields correct (88.5%), 19 / 24 documents fully correct, line items mean
-F1 0.833. Field-level counts agree with our scorer (e.g. invoice number 20/24, invoice date 19/24, due date 12/16).
-The official scorer also checks flags (0 of 1 inconsistent and 0 of 1 multi-invoice files flagged — we do not emit
+F1 0.833. Field-level counts agree with our scorer except one: tax is 21/24 there and 20/24 here, because that scorer
+coerces our `null` tax on `currency-dual-usd-nad-4` to 0.0 and counts it correct (e.g. invoice number 20/24, invoice
+date 19/24, due date 12/16 agree). That scorer also checks flags (0 of 1 inconsistent and 0 of 1 multi-invoice files flagged — we do not emit
 flags; the matcher's `arithmetic_mismatch` does that job downstream).
 
 ### Error analysis (all 26 LLM field errors)
@@ -86,7 +87,7 @@ fitted calibrator; with 40 docs a fitted model would overfit. ECE/Brier were not
   (`eval/procure.ts`) and the expected outcomes follow my rules, so this is **not independent evidence**; it shows the
   implementation follows the stated policy (isolates the deterministic matcher; `npx tsx eval/match_eval.ts` → `results/matching.json`):
   - original 40-doc set: 39/40 = 0.975 in round 1; the miss was a dual-currency invoice (lines in USD, amount payable in
-    NAD at a printed rate). Round 2 added a general rule instead of a special case: documents carry `fxBase` +
+    NAD at a printed rate). A later change added a general rule instead of a special case: documents carry `fxBase` +
     `exchangeRate` (parsed deterministically from text like "1 USD = 18.3920 NAD", never by the model) and the line
     currency; the matcher checks arithmetic in the payable currency, compares lines with the PO in the PO's currency
     (either direction, printed rate only), and accepts the printed rate only when a reference rate agrees within 1% —
@@ -105,38 +106,48 @@ fitted calibrator; with 40 docs a fitted model would overfit. ECE/Brier were not
   clean → auto 8, clean → review 16; reject → reject 4; review → review 11, review → reject 1. The errors are in the
   safe direction except one review case rejected (an invoice the LLM typed as `other`).
 - **Auto-approval** at 0.9: 8 of 40 auto-approved (20%), precision 8/8 = 1.00 (n=8, Wilson 95% CI 0.68–1.00). Zero false
-  approvals at every threshold from 0.5 (19 auto-approved) to 0.95; target ≥ 0.98 precision is met on the point
+  approvals at every threshold from 0.5 (20 auto-approved) to 0.95; target ≥ 0.98 precision is met on the point
   estimate, but 8 approvals cannot establish it — the CI lower bound is 0.68.
 
 ## 4. Explanations and vendor email drafts
 10 drafts on held invoices; a draft is grounded when every number in it appears in the model's input — the
 deterministic findings plus the invoice header (numbered-list markers excluded). It is a numeric-presence check, not a
-semantic one: a number copied into the wrong sentence would still pass. Final run: **10 / 10 grounded**. First run under the same check:
+semantic one: a number copied into the wrong sentence would still pass. Final run: **10 / 10 grounded**, measured on
+the same 10 cases that were used to find and fix the problem, so there is no held-out number for drafts. First run under the same check:
 4 / 10 — the model computed differences ("the extra 35") that were not in the facts; the matcher now supplies
 `overBy`/`difference` (INC-6).
 
 ## 5. Cost and latency (40 invoices, 50 calls)
-$0.0012 per invoice (list-price equivalent, Haiku 5.5), $0.048 total. LLM latency per invoice p50 9.5 s, p95 22.0 s;
-parse p50 1.8 s, p95 14.4 s (OCR). Owner policy: Haiku for all runs; a Sonnet 5.5 comparison was not run.
+$0.0012 per invoice (list-price equivalent, Haiku 5.5), $0.047 total. LLM latency per invoice p50 9.3 s, p95 22.0 s;
+parse p50 1.8 s, p95 14.4 s (OCR). Most of the LLM latency is starting a `claude -p` subprocess per call (the $0
+subscription backend); the `anthropic` backend calls the Messages API directly. All runs use Haiku 5.5.
 
 ## 6. Reliability (fault injection)
 `results/chaos.json`, 300 seeds with all defenses: 4,180 invoices, 2,799 injected remote events (1,615 failures: 697 5xx before commit, 683
-committed-then-response-lost, 34 hangs without commit, 139 throttling, 62 token expiries; plus 1,184 latency-only), 917 worker crashes, 75 emulator restarts, plus
+committed-then-response-lost, 34 hangs without commit, 139 throttling, 62 token expiries; plus 1,184 latency-only), 917 injected worker crashes (exceptions thrown at 5 protocol points inside the worker; real process kills are
+covered by the SIGKILL test), 75 emulator restarts, plus
 stalls and edits: **0 lost invoices, 0 ledger/local mismatches after reconciliation, every seed quiescent after
 faults stopped, 0 duplicate Bills in the 257 non-residual seeds**. 43 seeds were pre-classified as residual-risk eligible (requestid memory lost while
 a write could be invisible or a stale request could land); **one** of them (seed 30: emulator restart + 182 ms
-query lag + reset-after-commit faults) produced 1 duplicate Bill, which nightly reconciliation reported as an orphan and the
+query lag + reset-after-commit faults) produced 1 duplicate Bill, which reconciliation reported as an orphan and the
 runbook voided. That is the designed residual, not a surprise — but it is real. Ablations (100 seeds each):
 no stable requestid 13/100 seeds violate (31 duplicates); no query-first 12/100 (22); no fencing + no lease guard
 0/100 (random stalls are rare — the deterministic test shows the duplicate when both are off); all defenses off
-85/100 (353 duplicates). Claims are scoped to these injected scenarios.
+85/100 (353 duplicates). Claims are scoped to these injected scenarios. A seed fixes the fault configuration, not the
+thread interleaving: re-running a seed reproduces its configuration and invariant outcome, while fault counts vary by a
+few percent between runs.
 
 ## 7. ROI (Simulated assumption model)
 `results/roi.json`: with the measured 20% auto-approval rate and assumed inputs (600 invoices/month, 6 min manual vs
 2.5 min review, $38/h, 0.2% manual duplicate rate), base case ≈ $2,233/month; sensitivity grid over auto-rate
 (0–60%) and review minutes (1.5–4). The inputs other than auto-rate and LLM cost are assumptions, not measurements.
+The result is driven by the assumed review time: at a 0% auto-approval rate the model still gives most of the saving,
+and the duplicate-loss term counts business duplicates (one invoice received twice) that this run does not measure.
 
-## Holdout policy
-Test-split documents were never used for prompt or rule changes. Changes made after seeing results (freight recovery
-in label conversion, `overBy` facts) affect the Simulated label conversion and the draft facts, not the extractor;
-they are listed in `docs/INCIDENTS.md`.
+## Holdout policy (what stayed frozen and what did not)
+- Frozen before the first test run and never changed: the extraction prompt `extract-v1`, the model, the routing
+  threshold 0.9 and the split.
+- Changed after seeing test-split results: the matcher (the dual-currency rule came from a miss on
+  `currency-dual-usd-nad-4`, a test-split document, INC-13), the label generator (v2 after v1's misses), freight
+  recovery in label conversion, and the `overBy` facts used by drafts (INC-6). Matcher and draft numbers on these 40
+  documents are therefore regression checks, not held-out estimates. Every change is listed in `docs/INCIDENTS.md`.

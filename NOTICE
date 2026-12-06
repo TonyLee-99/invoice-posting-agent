@@ -1,0 +1,8 @@
+Third-party data in this repository keeps its own license:
+
+- docs/demo/ and eval/data/ contain documents, labels and derived manifests from the Invoice Extraction Benchmark v1
+  (c) 2026 InvoiceParser Pro, CC BY 4.0 (github.com/DrewKraken/invoice-extraction-benchmark), and from the Katana ML
+  Sparrow invoices (MIT), derived from Kozlowski & Weichbroth (2021), "Samples of electronic invoices", Mendeley Data,
+  doi:10.17632/tnj49gpmtz.2.
+
+The code is MIT licensed (LICENSE).

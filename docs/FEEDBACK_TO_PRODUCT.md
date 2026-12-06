@@ -15,4 +15,4 @@
    for one low-confidence field. A "confirm this field" micro-task would cut review time more than raising accuracy.
 5. **Our product: the LLM computes differences when not given them.** A vendor-email draft once stated an amount not in
    the findings (a freight excess it computed). Fix shipped: the matcher now provides `overBy`/`difference` facts and the
-   grounding check runs on every draft (`results/drafts.json`).
+   grounding check runs on every draft in the eval (`results/drafts.json`).

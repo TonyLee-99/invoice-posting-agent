@@ -21,7 +21,7 @@ export interface IngestInput {
   extracted?: unknown;
   extractionMeta?: Record<string, unknown>;
   fields: InvoiceFields;
-  /** Calibrated per-field confidence; null if extraction failed. */
+  /** Heuristic per-field routing confidence; null if extraction failed. */
   confidence: Partial<Record<ScalarField, number>> | null;
 }
 

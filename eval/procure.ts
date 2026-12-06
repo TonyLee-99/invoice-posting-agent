@@ -52,7 +52,7 @@ export function gtFields(doc: ManifestDoc): InvoiceFields {
 }
 
 /**
- * Label-generator rule v2 (2026-11-11 round 2): a document is expected to go to a person, whatever the Simulated
+ * Label-generator rule v2 (2026-11-11, after v1's misses): a document is expected to go to a person, whatever the Simulated
  * procurement scenario, when its own labels lack a field needed to post (vendor, number, date, total) or its labelled
  * amounts do not add up (lines vs subtotal, with tax-inclusive lines allowed; subtotal + tax + shipping vs total).
  * v1 assumed every generated "clean" scenario was clean; results/matching.json reports both.

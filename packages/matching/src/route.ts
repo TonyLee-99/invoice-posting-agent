@@ -6,7 +6,7 @@ export type Decision = "AUTO_APPROVE" | "NEEDS_REVIEW" | "REJECT";
 
 export interface RoutingPolicy {
   version: string;
-  /** Calibrated per-field confidence every critical field must reach for auto-approval. */
+  /** Routing confidence (heuristic, packages/extract/src/fields.ts) every critical field must reach for auto-approval. */
   minFieldConfidence: number;
   /** Auto-approval cap in minor units of the invoice currency (larger invoices always get a human). */
   autoApproveCapMinor: number;
@@ -24,7 +24,7 @@ export const DEFAULT_ROUTING_POLICY: RoutingPolicy = {
 export interface RouteInput {
   match: MatchResult;
   totalMinor: number | null;
-  /** Calibrated confidence per field; null when extraction failed or the invoice was keyed by a person. */
+  /** Heuristic routing confidence per field; null when extraction failed or the invoice was keyed by a person. */
   confidence: Partial<Record<ScalarField, number>> | null;
   /** Human-edited invoices were checked by a person; confidence gating does not apply to them. */
   humanVerified?: boolean;

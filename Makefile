@@ -45,12 +45,12 @@ ui-e2e:
 verify:
 	npx tsx scripts/verify_features.ts
 
-## Live QuickBooks Online sandbox (needs the owner's Intuit app; see docs/RUNBOOK.md). All three skip cleanly without credentials.
+## Live QuickBooks Online sandbox (needs an Intuit developer app; see docs/RUNBOOK.md). All three skip cleanly without credentials.
 qbo-auth:        ## one-time OAuth connect: local server on :8777/callback, tokens -> private/qbo_tokens.json (0600)
 	npx tsx scripts/qbo/auth.ts
 qbo-contract:    ## sandbox contract checks for docs/QBO_SEMANTICS.md -> results/qbo_live_contract.json
 	npx tsx scripts/qbo/contract.ts
-qbo-live-demo:   ## ~10 Bills through the real pipeline + worker SIGKILL + reconciliation -> results/qbo_live_demo.json
+qbo-live-demo:   ## 10 Simulated invoices through the posting path (no parse/LLM) + worker SIGKILL + reconciliation -> results/qbo_live_demo.json
 	npx tsx scripts/qbo/live_demo.ts --n 10
 qbo-cleanup:     ## delete this project's Bills from the sandbox (before a fresh live demo)
 	npx tsx scripts/qbo/cleanup.ts
